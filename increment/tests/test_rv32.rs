@@ -11,11 +11,23 @@ fn thruput_artifact(file_name: &str) -> PathBuf {
         .join(file_name)
 }
 
-#[test]
-#[ignore = "requires RV32 build — run via `thruput test`"]
-fn test_deploy_rv32() {
+fn setup() -> (TestEnvironmentHandle, SHA256Hash) {
     let contract = load_rv32_contract(thruput_artifact("increment.rv32a"));
     let env = TestEnvironment::no_cost();
     let hash = env.setup_create_contract(&contract);
-    common::initializes(&env, &hash);
+    (env, hash)
+}
+
+#[test]
+#[ignore = "requires RV32 build — run via `thruput test`"]
+fn test_rv32() {
+    let (env, hash) = setup();
+    common::increments(&env, &hash);
+}
+
+#[test]
+#[ignore = "requires RV32 build — run via `thruput test`"]
+fn test_one_increment_per_block_rv32() {
+    let (env, hash) = setup();
+    common::allows_one_increment_per_block(&env, &hash);
 }
