@@ -1,0 +1,51 @@
+# Thruput ports of the Soroban examples
+
+This repository ports the [Soroban example contracts](https://github.com/stellar/soroban-examples)
+to Thruput. Each folder has the same name as its Soroban source, so you can
+read the two versions side by side.
+
+A port keeps the method names, the behavior, and the test cases of its source
+where Thruput allows it. When Thruput works differently, the example README
+lists each difference and the reason for it.
+
+> [!WARNING]
+> These are teaching examples. They are not audited, and you must not use them
+> in production.
+
+## Layout
+
+Each example is a standalone project made with `thruput new`. It has its own
+toolchain, build configuration, and dependency pins. There is no shared Cargo
+workspace.
+
+| File | Purpose |
+| --- | --- |
+| `src/implementation.rs` | The contract |
+| `src/lib.rs`, `src/main.rs` | Crate setup and the RV32 entrypoint wrapper |
+| `tests/common/mod.rs` | Behavior checks that the native and RV32 tests share |
+| `tests/test.rs` | Runs the checks with the native executor |
+| `tests/test_rv32.rs` | Runs the checks against the compiled RV32 artifact |
+| `Makefile` | The same targets as the Soroban examples: `build`, `test`, `fmt`, `clean` |
+
+## Prerequisites
+
+- The [Thruput CLI](https://www.thruput.network/docs/start/getting-started/)
+- [rustup](https://rustup.rs/). Cargo installs the toolchain that each
+  example's `rust-toolchain.toml` selects.
+
+## Build and test an example
+
+```sh
+cd hello_world
+make test
+```
+
+`make test` builds the RV32 artifact with `thruput build`. It then runs the
+checks two times: natively with `cargo test`, and in the RV32 guest with
+`thruput test`. A pass on the native path does not prove that the guest works,
+so both must pass.
+
+## Read more
+
+- [Coming from Stellar and Soroban](https://www.thruput.network/docs/architecture/coming-from/stellar/)
+- [Thruput documentation](https://www.thruput.network/docs/)
