@@ -1,45 +1,33 @@
-# hello-world
+# Hello World
 
-A Rust contract for Thruput's RV32 runtime. Start in
-[src/implementation.rs](src/implementation.rs) and
-[tests/common/mod.rs](tests/common/mod.rs).
+The simplest contract. `hello` takes a name and returns the list
+`["Hello", <name>]`. The contract stores no state.
 
-## Setup
-
-Install the Thruput CLI and Rust with rustup. Cargo uses the toolchain in
-`rust-toolchain.toml` and fetches dependencies from crates.io. Native tests
-download the test executor on supported platforms. See the
-[getting started guide](https://www.thruput.network/docs/start/getting-started/)
-for installation.
+Source: [soroban-examples/hello_world](https://github.com/stellar/soroban-examples/tree/main/hello_world)
 
 ## Test and build
 
 ```sh
-cargo test
-thruput build
-thruput test
+make test
 ```
 
-`cargo test` runs the shared behavior checks with the native executor.
-`thruput test` builds the RV32 artifact and runs the same checks through
-`tests/test_rv32.rs`. Add behavior checks in `tests/common/mod.rs` and call them
-from both test entry points. Native success does not establish guest execution.
+Expected: the native test `test` and the RV32 guest test `test_rv32` pass. Each
+test calls `hello("Dev")` and gets `["Hello", "Dev"]`.
 
-The default lowered artifact is `target/thruput/hello_world.rv32a`.
-Use the reported path if build output is configured elsewhere. The adjacent
-`.spec.json` describes its public interface and declared events.
-Building and testing locally does not deploy to a network.
+`make build` writes the RV32 artifact to `target/thruput/hello_world.rv32a`
+and the contract spec to `target/thruput/hello_world.spec.json`.
 
-For node-backed RPC tests, run `thruput test --integration`. This requires a
-compatible local runtime; see `tests/integration.rs` and `thruput test --help`.
+## Read
 
-## Project layout
+1. [Contract](src/implementation.rs): `HelloContract::hello`.
+2. [Checks](tests/common/mod.rs): the shared test. [test.rs](tests/test.rs)
+   runs it natively and [test_rv32.rs](tests/test_rv32.rs) runs it in the guest.
 
-- `src/implementation.rs`: contract state, methods, errors, and events.
-- `src/lib.rs`: mock registration and public exports.
-- `src/main.rs`: RV32 entrypoint wrapper.
-- `Cargo.toml` and `.cargo/`: native/guest features and build configuration.
-- `thruput.toml`: project network profiles and build settings.
+## Differences from the Soroban version
 
-Keep the generated build configuration and dependency pins unless your change
-requires an update. Comments in the manifest explain the feature contracts.
+| Soroban | Thruput | Why |
+| --- | --- | --- |
+| `hello(env: Env, to: String)` | `hello(to: String)` | Thruput methods have no `Env` parameter. The contract has no storage, so `hello` takes no `self`. |
+| `soroban_sdk::String` and `Vec`, made with `vec![&env, ...]` | Rust's `alloc::string::String` and `alloc::vec::Vec` | Thruput contracts use the standard `alloc` types. The guest `thruput-sdk` dependency enables the `alloc` feature for them. |
+| No marker | `#[contract(effect = "readOnly")]` | The contract spec declares that `hello` changes no state. |
+| `env.register(HelloContract, ())` and a generated client | `deploy_contract` in a test transaction, then `HelloContractClient` | Thruput tests deploy and call the contract inside a transaction, and run the same check natively and in the RV32 guest. |

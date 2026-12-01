@@ -45,6 +45,12 @@ checks two times: natively with `cargo test`, and in the RV32 guest with
 `thruput test`. A pass on the native path does not prove that the guest works,
 so both must pass.
 
+## Examples
+
+| Example | Status |
+| --- | --- |
+| [hello_world](hello_world/README.md) | Ported |
+
 ## Read more
 
 - [Coming from Stellar and Soroban](https://www.thruput.network/docs/architecture/coming-from/stellar/)
