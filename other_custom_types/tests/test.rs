@@ -30,7 +30,7 @@ fn test_round_trip() {
 #[test]
 fn test_auth() {
     let (env, hash) = setup();
-    common::authorizes_only_the_address(&env, &hash);
+    common::auth_names_the_caller(&env, &hash);
 }
 
 #[test]

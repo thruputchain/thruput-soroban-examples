@@ -43,7 +43,7 @@ fn test_round_trip_rv32() {
 #[ignore = "requires RV32 build — run via `thruput test`"]
 fn test_auth_rv32() {
     let (env, hash) = setup();
-    common::authorizes_only_the_address(&env, &hash);
+    common::auth_names_the_caller(&env, &hash);
 }
 
 #[test]

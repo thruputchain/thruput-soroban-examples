@@ -49,8 +49,6 @@ pub enum ComplexEnum {
 pub enum Error {
     /// Please provide an odd number
     NumberMustBeOdd = 1,
-    /// The caller is not the address that must authorize the call
-    NotAuthorized = 2,
 }
 
 #[derive(Event, Clone, Debug)]
@@ -72,8 +70,9 @@ impl CustomTypesContract {
         hello
     }
 
-    pub fn auth(addr: ContractAddress, world: Symbol) -> ContractAddress {
-        ensure(get_caller() == addr, Error::NotAuthorized);
+    /// The caller is the address that authorizes the call.
+    pub fn auth(world: Symbol) -> ContractAddress {
+        let addr = get_caller();
         // Emit test event
         log_event(&AuthEvent { hello: addr, world });
 

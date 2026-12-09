@@ -110,29 +110,24 @@ pub fn round_trips_every_type(env: &TestEnvironmentHandle, contract_hash: &SHA25
     .assert_success();
 }
 
-/// `auth` succeeds for the address itself and emits `AuthEvent`.
-/// Another caller gets `Error::NotAuthorized`.
-pub fn authorizes_only_the_address(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
+/// `auth` returns its caller and emits `AuthEvent` with the caller as the
+/// `hello` topic, for each caller.
+pub fn auth_names_the_caller(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
     let address = deploy(env, contract_hash);
-    let alice = ContractAddress::named("alice");
 
-    let result = env.transact(|tx| {
-        tx.call(&alice)
-            .run(move || CustomTypesContractClient::new(&address).auth(alice, symbol("world")))
-    });
-    assert_eq!(result.assert_return_as::<ContractAddress>(), alice);
-    let events = result.filter_events::<AuthEvent>(&address);
-    assert_eq!(events.len(), 1);
-    let hello: &ContractAddress = events[0].topic(1).unwrap().into();
-    assert_eq!(hello, &alice);
-    assert_eq!(events[0].payload().world, symbol("world"));
-
-    let result = env.transact(|tx| {
-        tx.call(&ContractAddress::named("mallory"))
-            .run(move || CustomTypesContractClient::new(&address).auth(alice, symbol("world")))
-    });
-    assert_eq!(result.assert_abort_as::<Error>(), Error::NotAuthorized);
-    result.assert_no_events();
+    for name in ["alice", "bob"] {
+        let user = ContractAddress::named(name);
+        let result = env.transact(|tx| {
+            tx.call(&user)
+                .run(move || CustomTypesContractClient::new(&address).auth(symbol("world")))
+        });
+        assert_eq!(result.assert_return_as::<ContractAddress>(), user);
+        let events = result.filter_events::<AuthEvent>(&address);
+        assert_eq!(events.len(), 1);
+        let hello: &ContractAddress = events[0].topic(1).unwrap().into();
+        assert_eq!(hello, &user);
+        assert_eq!(events[0].payload().world, symbol("world"));
+    }
 }
 
 /// `inc` returns 1 and then 2, and `get_count` reads the stored count.
