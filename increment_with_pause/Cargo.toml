@@ -57,3 +57,5 @@ optional = true
 # keeping the library itself no_std for guest builds.
 [dev-dependencies]
 increment-with-pause = { path = ".", features = ["dev"] }
+# The real pause contract, for the tests that switch it.
+pause = { path = "../pause", features = ["dev"] }

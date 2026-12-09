@@ -762,6 +762,7 @@ name = "increment-with-pause"
 version = "0.1.0"
 dependencies = [
  "increment-with-pause",
+ "pause",
  "serde_json",
  "thruput-json-rpc-client",
  "thruput-sdk",
@@ -1055,6 +1056,13 @@ dependencies = [
  "redox_syscall",
  "smallvec",
  "windows-link",
+]
+
+[[package]]
+name = "pause"
+version = "0.1.0"
+dependencies = [
+ "thruput-sdk",
 ]
 
 [[package]]

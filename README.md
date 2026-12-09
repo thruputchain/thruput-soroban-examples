@@ -63,6 +63,7 @@ so both must pass.
 | [cross_contract](cross_contract/README.md) | Ported |
 | [workspace](workspace/README.md) | Ported |
 | [pause](pause/README.md) | Ported |
+| [increment_with_pause](increment_with_pause/README.md) | Ported |
 
 ## Read more
 
