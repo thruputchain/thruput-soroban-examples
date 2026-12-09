@@ -1,45 +1,64 @@
-# other-custom-types
+# Other Custom Types
 
-A Rust contract for Thruput's RV32 runtime. Start in
-[src/implementation.rs](src/implementation.rs) and
-[tests/common/mod.rs](tests/common/mod.rs).
+A catalogue of the types that a contract can take and return. Most methods
+return their argument unchanged. The contract also has an odd-number check, a
+caller check that emits an event, and a counter.
 
-## Setup
-
-Install the Thruput CLI and Rust with rustup. Cargo uses the toolchain in
-`rust-toolchain.toml` and fetches dependencies from crates.io. Native tests
-download the test executor on supported platforms. See the
-[getting started guide](https://www.thruput.network/docs/start/getting-started/)
-for installation.
+Source: [soroban-examples/other_custom_types](https://github.com/stellar/soroban-examples/tree/main/other_custom_types)
 
 ## Test and build
 
 ```sh
-cargo test
-thruput build
-thruput test
+make test
 ```
 
-`cargo test` runs the shared behavior checks with the native executor.
-`thruput test` builds the RV32 artifact and runs the same checks through
-`tests/test_rv32.rs`. Add behavior checks in `tests/common/mod.rs` and call them
-from both test entry points. Native success does not establish guest execution.
+Expected: five native tests and five RV32 guest tests pass.
 
-The default lowered artifact is `target/thruput/other_custom_types.rv32a`.
-Use the reported path if build output is configured elsewhere. The adjacent
-`.spec.json` describes its public interface and declared events.
-Building and testing locally does not deploy to a network.
+| Test | What it checks |
+| --- | --- |
+| `test` | `u32_fail_on_even(1)` returns 1. This is the Soroban test. |
+| `test_even` | `u32_fail_on_even(2)` throws `Error::NumberMustBeOdd`. |
+| `test_round_trip` | Every type method returns its argument, so each type encodes and decodes. |
+| `test_auth` | `auth` succeeds for the address itself and emits `AuthEvent`. Another caller gets `Error::NotAuthorized`. |
+| `test_count` | `inc` returns 1 and then 2, and `get_count` returns 2. |
 
-For node-backed RPC tests, run `thruput test --integration`. This requires a
-compatible local runtime; see `tests/integration.rs` and `thruput test --help`.
+`make build` writes every method, type, error, and event to
+`target/thruput/other_custom_types.spec.json`.
 
-## Project layout
+## Read
 
-- `src/implementation.rs`: contract state, methods, errors, and events.
-- `src/lib.rs`: mock registration and public exports.
-- `src/main.rs`: RV32 entrypoint wrapper.
-- `Cargo.toml` and `.cargo/`: native/guest features and build configuration.
-- `thruput.toml`: project network profiles and build settings.
+1. [Contract](src/implementation.rs): the types, then the methods.
+2. [Checks](tests/common/mod.rs): the shared tests. [test.rs](tests/test.rs)
+   runs them natively and [test_rv32.rs](tests/test_rv32.rs) runs them in the
+   guest.
 
-Keep the generated build configuration and dependency pins unless your change
-requires an update. Comments in the manifest explain the feature contracts.
+## Type mapping
+
+| Soroban | Thruput | Notes |
+| --- | --- | --- |
+| `Symbol` | `Symbol`, an alias for `heapless::String<32>` | A bounded string. The spec records it as `string`, without the limit. |
+| `String` | `alloc::string::String` | Allowed as a method argument and result. A `#[contract_type]` field must be bounded, so `Test.c` uses `Symbol`. |
+| `Bytes` | `Vec<u8>` | The spec records it as `vec<u8>`. |
+| `BytesN<9>` | `[u8; 9]` | |
+| `Vec<u32>` | `alloc::vec::Vec<u32>` | |
+| `Map<u32, bool>` | `Vec<(u32, bool)>` | Thruput has no map type for arguments, results, or custom types. A list of pairs does not keep keys unique or sorted. |
+| `(Symbol, u32)`, `Option<u32>` | The same Rust types | |
+| `U256`, `I256` | `U256`, `I256` from the SDK | |
+| `Address` | `ContractAddress` | |
+| `Val` | Not ported | Thruput has no value of any type. The `val` method is left out. |
+| `#[contracttype]` struct, tuple struct, and enums | `#[contract_type]` | Each enum variant needs an explicit discriminant, so `SimpleEnum` numbers its variants and `ComplexEnum` numbers its cases. |
+
+## Other differences from the Soroban version
+
+| Soroban | Thruput | Why |
+| --- | --- | --- |
+| `fn name(env: Env, ...)` on every method | No `Env`. Methods without state take no `self`. | `get_count` and `inc` use storage, so they take `&self` and `&mut self`. |
+| `addr.require_auth()` in `auth` | `ensure(get_caller() == addr, Error::NotAuthorized)` | The method changes no state, and nothing forwards the call, so the immediate caller must be `addr`. A call through another contract is refused, and another account cannot submit the call for `addr`. |
+| `#[contractevent(topics = ["auth"])]` | `#[derive(Event)]` | Topic 0 is the event signature, which replaces the static `"auth"` topic. `hello` is topic 1, and `world` is the payload. |
+| `Result<u32, Error>` from `u32_fail_on_even` | `throw(Error::NumberMustBeOdd)` | Thruput methods throw errors. `Error` also has `NotAuthorized` for `auth`. |
+| Persistent storage under `COUNTER`, and `count += 1` | `count: Value<u32>`, `checked_add(1).unwrap()`, and an exclusive write | As in the [increment port](../increment/README.md#differences-from-the-soroban-version). |
+| `RoyalCard` with `#[repr(u32)]` and "TODO" comments | `RoyalCard` with explicit values and no comments | The Soroban comments are an exercise for a tutorial. |
+
+The new tests cover what the single Soroban test does not: every type in the
+guest, the error, the caller check, and the counter. No test makes a forwarded
+call to `auth`, because that needs a second contract.
