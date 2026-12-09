@@ -1,7 +1,7 @@
 # Token
 
-A token with an admin, balances, transfers, expiring allowances, burns, and
-metadata. Soroban's example implements the SEP-41 token interface. This port
+A token with an admin, a minter, balances, transfers, expiring allowances,
+burns, and metadata. Soroban's example implements the SEP-41 token interface. This port
 implements the standard Thruput token interfaces instead, so wallets, other
 contracts, and the SDK's `thruput-sep41` adapter work with it:
 
@@ -11,7 +11,11 @@ contracts, and the SDK's `thruput-sep41` adapter work with it:
 | `ERC20AllowanceExpiry` | `thruput-erc20-if` | `reset_allowance` |
 | `ERC20Burn` | `thruput-erc20-controls-if` | `burn`, `burn_from` |
 | `ERC20Metadata` | `thruput-erc20-metadata-if` | `initialize`, `name`, `symbol`, `decimals` |
-| `Token` (this contract) | | `set_admin` |
+| `ERC20Admin` | `thruput-erc20-controls-if` | `initialize`, `admin`, `set_admin`, `minter`, `set_minter`, `policy` |
+
+`ERC20Admin` is the standard admin interface for tokens that follow Stellar
+issuer policy. This token supports only the open policy: no holder
+authorization and no clawback, as in the Soroban example.
 
 Source: [soroban-examples/token](https://github.com/stellar/soroban-examples/tree/main/token)
 
@@ -21,12 +25,13 @@ Source: [soroban-examples/token](https://github.com/stellar/soroban-examples/tre
 make test
 ```
 
-Expected: nine native tests and nine RV32 guest tests pass.
+Expected: ten native tests and ten RV32 guest tests pass.
 
 | Test | What it checks |
 | --- | --- |
 | `test` | The Soroban test: mint, approve, transfer, transfer from, change the admin, and approve again. |
-| `test_only_admin_mints` | Another caller cannot mint or change the admin. After `set_admin`, only the new admin can mint. |
+| `test_admin_and_minter` | Only the minter can mint, and only the admin can change either role. After `set_admin`, the old admin is still the minter until the new admin calls `set_minter`. |
+| `test_open_policy_only` | Initializing with holder authorization or clawback throws `ERC20ControlsError::InvalidPolicy`. |
 | `test_burn` | The Soroban test: burn from an allowance, then burn directly. |
 | `transfer_insufficient_balance` | The Soroban test: the transfer throws `ERC20Error::TooLarge`. |
 | `transfer_from_insufficient_allowance` | The Soroban test: the transfer throws `ERC20Error::TooLarge`. |
@@ -61,15 +66,15 @@ Expected: nine native tests and nine RV32 guest tests pass.
 | `allowance(from, spender)` and `balance(id)` | `allowance(owner, spender)` and `get_balance_of(addr)` | The `ERC20` names. `get_balance` returns the caller's balance. |
 | `name()`, `symbol()`, `decimals()` return values | They return `Option` | `ERC20Metadata` allows a token without metadata. |
 | `transfer` takes a `MuxedAddress` | `transfer` takes a `ContractAddress` | Thruput has no muxed addresses. |
-| `mint` and `set_admin` with `admin.require_auth()` | `ensure(get_caller() == admin, ERC20Error::MustBeContractOwner)` | The standard error for an admin check. `test_only_admin_mints` tests it. |
+| One admin, which mints and calls `set_admin`, with `admin.require_auth()` | Two roles from `ERC20Admin`: the minter calls `mint`, and the admin calls `set_admin` and `set_minter` | A caller who is not the minter gets `ERC20Error::MustBeContractOwner`. A caller who is not the admin gets `ERC20ControlsError::Unauthorized`. `set_admin` does not change the minter, so in Soroban `set_admin` also moves the right to mint, and here the new admin calls `set_minter`. `test_admin_and_minter` shows this. |
 | The tests check `env.auths()` after each call | Each call is made by the address that Soroban's test checks | Thruput has no authorization tree to inspect. See the [auth port](../auth/README.md#how-authorization-differs). |
 
 ### Behavior and storage
 
 | Soroban | Thruput | Why |
 | --- | --- | --- |
-| `__constructor(admin, decimal, name, symbol)` | `ERC20Metadata::initialize(admin, name, symbol, decimals)`, or `ERC20::initialize(admin)` without metadata | Both interfaces define an initializer. Deploy and initialize in one transaction. A second call throws `ERC20Error::AlreadyInitialized`. |
-| `panic!("Decimal must not be greater than 18")` | `TokenError::DecimalsTooLarge` | A guest panic has no message, so a typed error keeps the test meaningful. |
+| `__constructor(admin, decimal, name, symbol)` | `ERC20Admin::initialize(minter, name, symbol, decimals, policy)`, called by the admin | The caller becomes the admin. Deploy and initialize in one transaction, so no one else can initialize first. `ERC20::initialize(admin)` and `ERC20Metadata::initialize(admin, ..)` also work, because each interface defines an initializer. They make the admin the minter too. A second call throws `ERC20Error::AlreadyInitialized`. |
+| `panic!("Decimal must not be greater than 18")` | `TokenError::DecimalsTooLarge` | A guest panic has no message, so a typed error keeps the test meaningful. No interface declares it, so `#[contract_type_spec(export)]` adds it to the spec. |
 | `panic!("insufficient balance")` and `panic!("insufficient allowance")` | `ERC20Error::TooLarge` | The standard error. |
 | A negative amount panics | `ERC20Error::NegativeAmount` | The standard error, from `check_amount`. |
 | Balances read, changed, and written as `i128` | `Map<ContractAddress, Balance>`: a checked debit, and a lazy credit that merges with other transactions | Transfers to the same receiver can land in one block. thruput-examples' ERC20 shows this in `tests/same_block.rs`. |
@@ -77,7 +82,7 @@ Expected: nine native tests and nine RV32 guest tests pass.
 | Temporary storage for allowances | A `Node` with a `Balance` amount and an optional expiry, deleted by `delete_allowance` or `reset_allowance` | Thruput has no temporary storage. A `Balance` skips a change of zero, so a zero `transfer_from` creates no allowance entry, as `test_zero_allowance` checks in Soroban. An `NNInt` would write one. |
 | `extend_ttl` on every call | Removed | Thruput has no TTL. |
 | No delete methods | `delete_allowance` and `delete_balance` | `ERC20` requires them. They free storage. |
-| SEP-41 events: `Mint`, `Transfer`, `Approve`, `Burn`, and a custom `SetAdmin` | `MintEvent`, `TransferEvent`, `AllowanceResetEvent` with `AllowanceChangeEvent`, `BurnEvent`, and a custom `SetAdminEvent` | The interfaces' events. Reset then change is Soroban's `Approve`. |
+| SEP-41 events: `Mint`, `Transfer`, `Approve`, `Burn`, and a custom `SetAdmin` | `MintEvent`, `TransferEvent`, `AllowanceResetEvent` with `AllowanceChangeEvent`, `BurnEvent`, `SetAdminEvent`, and `SetMinterEvent` | The interfaces' events. Reset then change is Soroban's `Approve`. `SetAdminEvent` is standard here. |
 | The test-only `get_allowance` returns `Option` | Not ported | `test_zero_allowance` checks the behavior instead of the storage entry. |
 
 On a network, the token contract pays the storage deposits for balances and

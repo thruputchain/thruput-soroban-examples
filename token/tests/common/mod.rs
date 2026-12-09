@@ -1,9 +1,9 @@
 use std::panic::UnwindSafe;
-use thruput_erc20_controls_if::ERC20BurnClient;
+use thruput_erc20_controls_if::{ERC20AdminClient, ERC20BurnClient, ERC20ControlsError, Policy};
 use thruput_erc20_if::{ERC20AllowanceExpiryClient, ERC20Client, ERC20Error};
-use thruput_erc20_metadata_if::{ERC20MetadataClient, Name, Symbol};
+use thruput_erc20_metadata_if::{Name, Symbol};
 use thruput_sdk::*;
-use token::{TokenClient, TokenError};
+use token::TokenError;
 
 static NONCE: SHA256Hash = sha256_static!("TOKEN_NONCE");
 
@@ -28,22 +28,31 @@ fn act<T: WriteXDR>(
     result
 }
 
-/// Deploys the token and initializes it with metadata, in one transaction.
+const OPEN_POLICY: Policy = Policy {
+    auth_required: false,
+    auth_revocable: false,
+    clawback_enabled: false,
+};
+
+/// The admin deploys the token and initializes it with `ERC20Admin`, in one
+/// transaction. The admin is also the minter.
 fn deploy_token(
     env: &TestEnvironmentHandle,
     contract_hash: &SHA256Hash,
     admin: &str,
     decimals: u32,
+    policy: Policy,
 ) -> TransactResult {
     let hash = *contract_hash;
-    let admin = user(admin);
-    act(env, "deployer", move || {
+    let minter = user(admin);
+    act(env, admin, move || {
         let token = deploy_contract(&NONCE, &hash);
-        ERC20MetadataClient::new(&token).initialize(
-            &admin,
-            Some(Name::try_from("name").unwrap()),
-            Some(Symbol::try_from("symbol").unwrap()),
-            Some(decimals),
+        ERC20AdminClient::new(&token).initialize(
+            &minter,
+            Name::try_from("name").unwrap(),
+            Symbol::try_from("symbol").unwrap(),
+            decimals,
+            policy,
         );
         token
     })
@@ -55,7 +64,7 @@ fn create_token(
     contract_hash: &SHA256Hash,
     admin: &str,
 ) -> ContractAddress {
-    deploy_token(env, contract_hash, admin, 7).assert_return_as()
+    deploy_token(env, contract_hash, admin, 7, OPEN_POLICY).assert_return_as()
 }
 
 fn balance(env: &TestEnvironmentHandle, token: ContractAddress, owner: &str) -> i128 {
@@ -165,7 +174,7 @@ pub fn token_flow(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
 
     let admin2 = user("admin2");
     act(env, "admin1", move || {
-        TokenClient::new(&token).set_admin(&admin2)
+        ERC20AdminClient::new(&token).set_admin(&admin2)
     })
     .assert_success();
 
@@ -176,28 +185,49 @@ pub fn token_flow(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
     assert_eq!(allowance(env, token, "user2", "user3"), 0);
 }
 
-/// Only the admin can mint and change the admin. After `set_admin`, the old
-/// admin can do neither, and the new admin can mint.
-pub fn only_admin_mints(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
+/// The admin and the minter are separate roles. Only the minter can mint,
+/// and only the admin can change either role. `set_admin` does not change the
+/// minter.
+pub fn admin_and_minter_roles(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
     let token = create_token(env, contract_hash, "admin1");
+    let admin2 = user("admin2");
 
     let result = mint(env, token, "user1", "user1", 1000);
     assert_eq!(
         result.assert_abort_as::<ERC20Error>(),
         ERC20Error::MustBeContractOwner
     );
-
-    let admin2 = user("admin2");
     let result = act(env, "user1", move || {
-        TokenClient::new(&token).set_admin(&admin2)
+        ERC20AdminClient::new(&token).set_admin(&admin2)
     });
+    assert_eq!(
+        result.assert_abort_as::<ERC20ControlsError>(),
+        ERC20ControlsError::Unauthorized
+    );
+
+    act(env, "admin1", move || {
+        ERC20AdminClient::new(&token).set_admin(&admin2)
+    })
+    .assert_success();
+
+    // admin1 is still the minter, and can no longer change roles.
+    mint(env, token, "admin1", "user1", 1000).assert_success();
+    let result = mint(env, token, "admin2", "user1", 1000);
     assert_eq!(
         result.assert_abort_as::<ERC20Error>(),
         ERC20Error::MustBeContractOwner
     );
+    let result = act(env, "admin1", move || {
+        ERC20AdminClient::new(&token).set_minter(&admin2)
+    });
+    assert_eq!(
+        result.assert_abort_as::<ERC20ControlsError>(),
+        ERC20ControlsError::Unauthorized
+    );
 
-    act(env, "admin1", move || {
-        TokenClient::new(&token).set_admin(&admin2)
+    // The new admin makes itself the minter.
+    act(env, "admin2", move || {
+        ERC20AdminClient::new(&token).set_minter(&admin2)
     })
     .assert_success();
     let result = mint(env, token, "admin1", "user1", 1000);
@@ -206,7 +236,21 @@ pub fn only_admin_mints(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash)
         ERC20Error::MustBeContractOwner
     );
     mint(env, token, "admin2", "user1", 1000).assert_success();
-    assert_eq!(balance(env, token, "user1"), 1000);
+    assert_eq!(balance(env, token, "user1"), 2000);
+}
+
+/// Only the open policy is supported: holder authorization and clawback are
+/// not, as in the Soroban example.
+pub fn refuses_issuer_policy(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
+    let policy = Policy {
+        auth_required: true,
+        ..OPEN_POLICY
+    };
+    let result = deploy_token(env, contract_hash, "admin", 7, policy);
+    assert_eq!(
+        result.assert_abort_as::<ERC20ControlsError>(),
+        ERC20ControlsError::InvalidPolicy
+    );
 }
 
 /// The Soroban `test_burn`: burn from an allowance, then burn directly.
@@ -263,7 +307,7 @@ pub fn refuses_more_than_eighteen_decimals(
     env: &TestEnvironmentHandle,
     contract_hash: &SHA256Hash,
 ) {
-    let result = deploy_token(env, contract_hash, "admin", 19);
+    let result = deploy_token(env, contract_hash, "admin", 19, OPEN_POLICY);
     assert_eq!(
         result.assert_abort_as::<TokenError>(),
         TokenError::DecimalsTooLarge

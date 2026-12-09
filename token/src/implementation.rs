@@ -1,31 +1,37 @@
 //! A token that implements the standard Thruput token interfaces: `ERC20`,
-//! `ERC20AllowanceExpiry`, `ERC20Burn`, and `ERC20Metadata`.
+//! `ERC20AllowanceExpiry`, `ERC20Burn`, `ERC20Metadata`, and `ERC20Admin`.
 
-use thruput_erc20_controls_if::{BurnEvent, ERC20Burn};
+use thruput_erc20_controls_if::{
+    BurnEvent, ERC20Admin, ERC20Burn, ERC20ControlsError, Policy, SetAdminEvent, SetMinterEvent,
+};
 use thruput_erc20_if::*;
 use thruput_erc20_metadata_if::{ERC20Metadata, Name, Symbol};
 use thruput_sdk::block::get_block_height;
 use thruput_sdk::storage::{Balance, Deletable, Map, Node, Value};
 use thruput_sdk::*;
 
+/// No standard interface declares this error, so export it to the spec.
 #[contract_exception]
+#[contract_type_spec(export)]
 pub enum TokenError {
     DecimalsTooLarge = 1,
 }
 
-/// The administrator changed. Not a standard token event, as in the Soroban
-/// example.
-#[derive(Event, Clone, Debug)]
-pub struct SetAdminEvent {
-    #[topic]
-    pub admin: ContractAddress,
-    pub new_admin: ContractAddress,
-}
+/// The only policy this token supports: holders need no authorization, and
+/// there is no clawback, as in the Soroban example.
+const OPEN_POLICY: Policy = Policy {
+    auth_required: false,
+    auth_revocable: false,
+    clawback_enabled: false,
+};
 
 #[contract_type]
 #[cfg_attr(feature = "dev", derive(Debug))]
 pub struct Config {
+    /// Changes the admin and the minter.
     pub admin: ContractAddress,
+    /// Mints tokens.
+    pub minter: ContractAddress,
     pub name: Option<Name>,
     pub symbol: Option<Symbol>,
     pub decimals: Option<u32>,
@@ -67,6 +73,13 @@ impl Token {
     fn require_admin(&self) {
         ensure(
             get_caller() == self.config.get().admin,
+            ERC20ControlsError::Unauthorized,
+        );
+    }
+
+    fn require_minter(&self) {
+        ensure(
+            get_caller() == self.config.get().minter,
             ERC20Error::MustBeContractOwner,
         );
     }
@@ -150,6 +163,7 @@ impl ERC20 for Token {
     fn initialize(&mut self, administrator: &ContractAddress) {
         self.init(&Config {
             admin: *administrator,
+            minter: *administrator,
             name: None,
             symbol: None,
             decimals: None,
@@ -217,7 +231,7 @@ impl ERC20 for Token {
 
     fn mint(&mut self, receiver: &ContractAddress, amount: Amount) {
         check_amount(amount);
-        self.require_admin();
+        self.require_minter();
         // The checked supply increase bounds every balance, so the lazy
         // credit cannot overflow.
         self.total_supply
@@ -281,6 +295,7 @@ impl ERC20Metadata for Token {
     ) {
         self.init(&Config {
             admin: *administrator,
+            minter: *administrator,
             name,
             symbol,
             decimals,
@@ -300,19 +315,66 @@ impl ERC20Metadata for Token {
     }
 }
 
-#[contract(throws(ERC20Error, TokenError), emits(SetAdminEvent))]
-impl Token {
-    /// Replaces the administrator. Only the current administrator can call
-    /// this.
-    pub fn set_admin(&mut self, new_admin: &ContractAddress) {
+#[contract]
+impl ERC20Admin for Token {
+    /// The caller becomes the admin. Deploy and initialize in one
+    /// transaction. Only the open policy is supported.
+    fn initialize(
+        &mut self,
+        minter: &ContractAddress,
+        name: Name,
+        symbol: Symbol,
+        decimals: u32,
+        policy: Policy,
+    ) {
+        ensure(
+            !policy.auth_required && !policy.auth_revocable && !policy.clawback_enabled,
+            ERC20ControlsError::InvalidPolicy,
+        );
+        self.init(&Config {
+            admin: get_caller(),
+            minter: *minter,
+            name: Some(name),
+            symbol: Some(symbol),
+            decimals: Some(decimals),
+        });
+    }
+
+    fn admin(&self) -> ContractAddress {
+        self.config.get().admin
+    }
+
+    fn set_admin(&mut self, new_admin: &ContractAddress) {
         self.require_admin();
         let mut config = self.config.get();
         let admin = config.admin;
         config.admin = *new_admin;
         self.config.set_exclusive(&config);
-        log_event(&SetAdminEvent {
-            admin,
-            new_admin: *new_admin,
-        });
+        SetAdminEvent {
+            admin: &admin,
+            new_admin,
+        }
+        .log();
+    }
+
+    fn minter(&self) -> ContractAddress {
+        self.config.get().minter
+    }
+
+    fn set_minter(&mut self, new_minter: &ContractAddress) {
+        self.require_admin();
+        let mut config = self.config.get();
+        let minter = config.minter;
+        config.minter = *new_minter;
+        self.config.set_exclusive(&config);
+        SetMinterEvent {
+            minter: &minter,
+            new_minter,
+        }
+        .log();
+    }
+
+    fn policy(&self) -> Policy {
+        OPEN_POLICY
     }
 }

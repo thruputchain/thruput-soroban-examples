@@ -27,9 +27,9 @@ fn test_rv32() {
 
 #[test]
 #[ignore = "requires RV32 build — run via `thruput test`"]
-fn test_only_admin_mints_rv32() {
+fn test_admin_and_minter_rv32() {
     let (env, hash) = setup();
-    common::only_admin_mints(&env, &hash);
+    common::admin_and_minter_roles(&env, &hash);
 }
 
 #[test]
@@ -79,4 +79,11 @@ fn test_allowance_expires_rv32() {
 fn test_erc20_conformance_rv32() {
     let (env, hash) = setup();
     common::passes_erc20_conformance(&env, &hash);
+}
+
+#[test]
+#[ignore = "requires RV32 build — run via `thruput test`"]
+fn test_open_policy_only_rv32() {
+    let (env, hash) = setup();
+    common::refuses_issuer_policy(&env, &hash);
 }

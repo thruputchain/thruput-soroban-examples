@@ -16,9 +16,9 @@ fn test() {
 }
 
 #[test]
-fn test_only_admin_mints() {
+fn test_admin_and_minter() {
     let (env, hash) = setup();
-    common::only_admin_mints(&env, &hash);
+    common::admin_and_minter_roles(&env, &hash);
 }
 
 #[test]
@@ -61,4 +61,10 @@ fn test_allowance_expires() {
 fn test_erc20_conformance() {
     let (env, hash) = setup();
     common::passes_erc20_conformance(&env, &hash);
+}
+
+#[test]
+fn test_open_policy_only() {
+    let (env, hash) = setup();
+    common::refuses_issuer_policy(&env, &hash);
 }
