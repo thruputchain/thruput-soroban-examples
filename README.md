@@ -67,6 +67,7 @@ so both must pass.
 | [auth](auth/README.md) | Ported |
 | [deployer](deployer/README.md) | Ported |
 | [token](token/README.md) | Ported |
+| [mint-lock](mint-lock/README.md) | Ported |
 
 ## Read more
 
