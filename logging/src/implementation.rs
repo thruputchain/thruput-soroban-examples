@@ -1,12 +1,13 @@
-use alloc::format;
 use thruput_sdk::*;
 
 pub struct Contract;
 
 #[contract]
 impl Contract {
+    // `debug_log!` prints in native builds and compiles to nothing in the
+    // guest, where `value` is then unused.
+    #[cfg_attr(target_arch = "riscv32", allow(unused_variables))]
     pub fn hello(value: &str) {
-        // `log` sends bytes to the node's log, so format the message first.
-        log(format!("Hello {value}").as_bytes());
+        debug_log!("Hello {}", value);
     }
 }

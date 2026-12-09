@@ -1,7 +1,7 @@
 # Logging
 
-`hello` writes `Hello <value>` to the log. It changes no state and returns
-nothing.
+`hello` logs `Hello <value>` while you develop. It changes no state and
+returns nothing.
 
 Source: [soroban-examples/logging](https://github.com/stellar/soroban-examples/tree/main/logging)
 
@@ -14,16 +14,14 @@ make test
 Expected: the native test `test` and the RV32 guest test `test_rv32` pass.
 Each test calls `hello("Dev")`.
 
-To see the log, turn on syscall logging in the test executor:
+To see the log, run the native test with its output:
 
 ```sh
-SDK_TEST_ENABLE_SYSCALL_LOGGING=1 cargo test 2>&1 | grep ConsoleLog
-SDK_TEST_ENABLE_SYSCALL_LOGGING=1 thruput test 2>&1 | grep ConsoleLog
+cargo test -- --nocapture
 ```
 
-Expected: each command prints a line that ends with `ConsoleLog: Hello Dev`.
-The executor prints every syscall at the trace level, so `grep` keeps only
-the log line.
+Expected: the output contains `Hello Dev`. The guest test prints nothing,
+because the guest build has no log.
 
 ## Read
 
@@ -37,11 +35,12 @@ the log line.
 | Soroban | Thruput | Why |
 | --- | --- | --- |
 | `hello(env: Env, value: Symbol)` | `hello(value: &str)` | Thruput has no `Symbol` type. A borrowed string reads the argument without a copy. It also accepts text that a `Symbol` refuses, such as spaces or more than 32 characters. |
-| `log!(&env, "Hello {}", value)` | `log(format!("Hello {value}").as_bytes())` | The `log` syscall takes bytes, so the contract formats the message itself. `format!` needs `alloc`, which the guest `thruput-sdk` dependency enables. |
-| `log!` compiles to nothing in release builds, unless you build with the `release-with-logs` profile | `log` is in every build | The guest build makes the call. The test executor prints it only when `SDK_TEST_ENABLE_SYSCALL_LOGGING` is set. On a network, the log is not visible to applications. |
-| `env.logs().all()` returns the log lines, and the test compares them | The test checks only that the call succeeds | A Thruput test cannot read the log. Use the commands above to see it. |
-| `env.register_at` a fixed address | `deploy_contract` with a nonce | The Soroban test fixes the address only because the expected log line contains it. The Thruput log line has no address. |
+| `log!(&env, "Hello {}", value)` | `debug_log!("Hello {}", value)` | Both are for development only. `debug_log!` prints with `println!` in native builds, such as `cargo test`, and compiles to nothing in the guest. |
+| A Wasm built with the `release-with-logs` profile logs on a network | No guest build logs | You cannot deploy a contract whose logs you can see. Use events for anything that an application must read. |
+| `log!` records a diagnostic event, which tests and RPC simulation return | `debug_log!` writes plain text to stdout | A Thruput test cannot read the log, so the test checks only that the call succeeds. Simulation returns no logs. |
+| No attribute | `#[cfg_attr(target_arch = "riscv32", allow(unused_variables))]` on `hello` | In the guest, `debug_log!` drops its arguments, so `value` is unused. The scaffold denies warnings, so the guest build would fail without the attribute. |
+| `env.register_at` a fixed address | `deploy_contract` with a nonce | The Soroban test fixes the address only because the expected log line contains it. |
 
-To log only while you develop, use `debug_log!` instead. It prints in native
-builds, such as `cargo test`, and compiles to nothing in the guest. The
-[increment](../increment/README.md) port uses it.
+The SDK also has `log(&[u8])`, the `ConsoleLog` syscall. It runs in the guest,
+but a node does not print it, and the test executor prints it only when
+`SDK_TEST_ENABLE_SYSCALL_LOGGING=1` is set.
