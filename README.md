@@ -16,10 +16,10 @@ lists each difference and the reason for it.
 
 Each example is a standalone project made with `thruput new`. It has its own
 toolchain, build configuration, and dependency pins. There is no shared Cargo
-workspace. An example with several contracts, such as `cross_contract`, has
-one project for each contract, in folders that the example's README lists.
-The `workspace` example is the exception: it is one Cargo workspace, because
-that is what it teaches.
+workspace. An example with several contracts, such as `cross_contract` or
+`deployer`, has one project for each contract, in folders that the example's
+README lists. The `workspace` example is the exception: it is one Cargo
+workspace, because that is what it teaches.
 
 | File | Purpose |
 | --- | --- |
@@ -65,6 +65,7 @@ so both must pass.
 | [pause](pause/README.md) | Ported |
 | [increment_with_pause](increment_with_pause/README.md) | Ported |
 | [auth](auth/README.md) | Ported |
+| [deployer](deployer/README.md) | Ported |
 
 ## Read more
 

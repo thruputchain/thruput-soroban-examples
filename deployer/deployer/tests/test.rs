@@ -1,11 +1,26 @@
 mod common;
 
-use deployer::register_mock_contract;
 use thruput_sdk::*;
 
-#[test]
-fn test_deploy() {
+fn setup() -> (
+    TestEnvironmentHandle,
+    ContractHash<deployer::DeployerClient>,
+    ContractHash<deployer_test_contract::ContractClient>,
+) {
     let env = TestEnvironment::no_cost();
-    let contract = register_mock_contract(&env);
-    common::initializes(&env, contract.as_hash());
+    let deployer = ContractHash::of_mock(&deployer::register_mock_contract(&env));
+    let contract = ContractHash::of_mock(&deployer_test_contract::register_mock_contract(&env));
+    (env, deployer, contract)
+}
+
+#[test]
+fn test() {
+    let (env, deployer, contract) = setup();
+    common::admin_deploys_and_initializes(&env, deployer, contract);
+}
+
+#[test]
+fn test_not_admin() {
+    let (env, deployer, contract) = setup();
+    common::refuses_another_caller(&env, deployer, contract);
 }

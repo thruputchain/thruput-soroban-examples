@@ -33,8 +33,12 @@ bench = false
 # - `thruput-integration-test`: `thruput test --integration` enables it.
 [features]
 entrypoints = []
-dev = ["thruput-sdk/dev"]
+dev = ["thruput-sdk/dev", "deployer-test-contract/dev"]
 thruput-integration-test = ["dep:thruput-json-rpc-client", "dep:tokio", "dep:serde_json"]
+
+[dependencies]
+# The contract this factory deploys, for its generated client.
+deployer-test-contract = { path = "../contract" }
 
 # `thruput-sdk` is declared per target because it needs `std` on the host and forbids
 # it on the guest. Cargo resolves features per platform, so host `cargo build`
