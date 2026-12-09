@@ -1,45 +1,39 @@
-# pause
+# Pause
 
-A Rust contract for Thruput's RV32 runtime. Start in
-[src/implementation.rs](src/implementation.rs) and
-[tests/common/mod.rs](tests/common/mod.rs).
+A switch that other contracts can read. `paused()` returns the stored flag,
+which is `false` until it is set. `set(paused)` stores a new flag. The
+[increment_with_pause](../increment_with_pause/README.md) example reads this
+contract before it increments.
 
-## Setup
+Source: [soroban-examples/pause](https://github.com/stellar/soroban-examples/tree/main/pause)
 
-Install the Thruput CLI and Rust with rustup. Cargo uses the toolchain in
-`rust-toolchain.toml` and fetches dependencies from crates.io. Native tests
-download the test executor on supported platforms. See the
-[getting started guide](https://www.thruput.network/docs/start/getting-started/)
-for installation.
+> [!WARNING]
+> Anyone can call `set`, as in the Soroban example. A real contract must allow
+> only an admin, for example with
+> `ensure(get_caller() == self.admin.get(), Error::NotAuthorized)`.
 
 ## Test and build
 
 ```sh
-cargo test
-thruput build
-thruput test
+make test
 ```
 
-`cargo test` runs the shared behavior checks with the native executor.
-`thruput test` builds the RV32 artifact and runs the same checks through
-`tests/test_rv32.rs`. Add behavior checks in `tests/common/mod.rs` and call them
-from both test entry points. Native success does not establish guest execution.
+Expected: the native test `test` and the RV32 guest test `test_rv32` pass. The
+contract starts unpaused, and after `set(true)`, `paused()` returns `true`.
 
-The default lowered artifact is `target/thruput/pause.rv32a`.
-Use the reported path if build output is configured elsewhere. The adjacent
-`.spec.json` describes its public interface and declared events.
-Building and testing locally does not deploy to a network.
+## Read
 
-For node-backed RPC tests, run `thruput test --integration`. This requires a
-compatible local runtime; see `tests/integration.rs` and `thruput test --help`.
+1. [Contract](src/implementation.rs): `Pause::paused` and `Pause::set`.
+2. [Checks](tests/common/mod.rs): the shared test. [test.rs](tests/test.rs)
+   runs it natively and [test_rv32.rs](tests/test_rv32.rs) runs it in the
+   guest.
 
-## Project layout
+## Differences from the Soroban version
 
-- `src/implementation.rs`: contract state, methods, errors, and events.
-- `src/lib.rs`: mock registration and public exports.
-- `src/main.rs`: RV32 entrypoint wrapper.
-- `Cargo.toml` and `.cargo/`: native/guest features and build configuration.
-- `thruput.toml`: project network profiles and build settings.
-
-Keep the generated build configuration and dependency pins unless your change
-requires an update. Comments in the manifest explain the feature contracts.
+| Soroban | Thruput | Why |
+| --- | --- | --- |
+| Instance storage under the key `PAUSED` | The storage field `paused: Value<bool>` | Thruput contracts declare their storage as typed fields. |
+| `get(&PAUSED).unwrap_or_default()` | `try_get().none_if_missing().unwrap_or_default()` | A missing flag still reads as `false`. |
+| `paused(env: Env)` | `paused(&self)`, with `#[contract(effect = "readOnly")]` | The spec declares that `paused` changes no state. |
+| `set` takes effect for the next transaction | `set` takes effect in the next block | Transactions in one block read the same committed snapshot. The [increment_with_pause](../increment_with_pause/README.md) example tests what this means for a contract that reads the switch. |
+| `set(&PAUSED, &paused)` | `set(&paused)`, not exclusive | Two calls in one block that set the same value merge. Two calls that set different values conflict, and one is excluded. Nothing is read first, so no update can be lost. |

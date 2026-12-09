@@ -62,6 +62,7 @@ so both must pass.
 | [alloc](alloc/README.md) | Ported |
 | [cross_contract](cross_contract/README.md) | Ported |
 | [workspace](workspace/README.md) | Ported |
+| [pause](pause/README.md) | Ported |
 
 ## Read more
 
