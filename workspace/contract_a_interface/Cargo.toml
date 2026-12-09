@@ -1,0 +1,22 @@
+[package]
+name = "contract-a-interface"
+version = "0.1.0"
+edition = "2024"
+
+# An interface crate: a library with no RV32 binary. It defines the trait
+# that contract A implements, and `#[contract]` generates `ContractAClient`
+# from it.
+[lib]
+crate-type = ["rlib"]
+doctest = false
+test = false
+
+[features]
+entrypoints = []
+dev = ["thruput-sdk/dev"]
+
+[target.'cfg(target_arch = "riscv32")'.dependencies]
+thruput-sdk = { workspace = true }
+
+[target.'cfg(not(target_arch = "riscv32"))'.dependencies]
+thruput-sdk = { workspace = true, features = ["std"] }

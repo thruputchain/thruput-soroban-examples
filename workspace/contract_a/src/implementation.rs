@@ -1,10 +1,11 @@
+use contract_a_interface::ContractAInterface;
 use thruput_sdk::*;
 
-#[derive(Debug)]
-#[thruput_sdk::storage]
-pub struct Contract {}
+pub struct ContractA;
 
 #[contract]
-impl Contract {
-    pub fn initialize(&mut self) {}
+impl ContractAInterface for ContractA {
+    fn add(x: u32, y: u32) -> u32 {
+        x.checked_add(y).expect("no overflow")
+    }
 }

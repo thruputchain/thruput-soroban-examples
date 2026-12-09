@@ -139,6 +139,7 @@ name = "contract-a"
 version = "0.1.0"
 dependencies = [
  "contract-a",
+ "contract-a-interface",
  "serde_json",
  "thruput-json-rpc-client",
  "thruput-sdk",
@@ -146,9 +147,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "contract-a-interface"
+version = "0.1.0"
+dependencies = [
+ "thruput-sdk",
+]
+
+[[package]]
 name = "contract-b"
 version = "0.1.0"
 dependencies = [
+ "contract-a",
+ "contract-a-interface",
  "contract-b",
  "serde_json",
  "thruput-json-rpc-client",

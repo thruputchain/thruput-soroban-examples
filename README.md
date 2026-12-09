@@ -18,6 +18,8 @@ Each example is a standalone project made with `thruput new`. It has its own
 toolchain, build configuration, and dependency pins. There is no shared Cargo
 workspace. An example with several contracts, such as `cross_contract`, has
 one project for each contract, in folders that the example's README lists.
+The `workspace` example is the exception: it is one Cargo workspace, because
+that is what it teaches.
 
 | File | Purpose |
 | --- | --- |
@@ -59,6 +61,7 @@ so both must pass.
 | [other_custom_types](other_custom_types/README.md) | Ported |
 | [alloc](alloc/README.md) | Ported |
 | [cross_contract](cross_contract/README.md) | Ported |
+| [workspace](workspace/README.md) | Ported |
 
 ## Read more
 

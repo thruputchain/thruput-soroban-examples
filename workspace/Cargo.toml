@@ -3,6 +3,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "contract_a_interface",
     "contract_a",
     "contract_b",
 ]
@@ -10,3 +11,5 @@ members = [
 # Pinned once for every member.
 [workspace.dependencies]
 thruput-sdk = { version = "=0.67.1" }
+contract-a-interface = { path = "contract_a_interface" }
+contract-a = { path = "contract_a" }
