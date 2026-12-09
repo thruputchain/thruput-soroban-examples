@@ -53,6 +53,7 @@ so both must pass.
 | [increment](increment/README.md) | Ported |
 | [events](events/README.md) | Ported |
 | [errors](errors/README.md) | Ported |
+| [logging](logging/README.md) | Ported |
 
 ## Read more
 

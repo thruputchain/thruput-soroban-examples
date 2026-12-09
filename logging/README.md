@@ -1,45 +1,47 @@
-# logging
+# Logging
 
-A Rust contract for Thruput's RV32 runtime. Start in
-[src/implementation.rs](src/implementation.rs) and
-[tests/common/mod.rs](tests/common/mod.rs).
+`hello` writes `Hello <value>` to the log. It changes no state and returns
+nothing.
 
-## Setup
-
-Install the Thruput CLI and Rust with rustup. Cargo uses the toolchain in
-`rust-toolchain.toml` and fetches dependencies from crates.io. Native tests
-download the test executor on supported platforms. See the
-[getting started guide](https://www.thruput.network/docs/start/getting-started/)
-for installation.
+Source: [soroban-examples/logging](https://github.com/stellar/soroban-examples/tree/main/logging)
 
 ## Test and build
 
 ```sh
-cargo test
-thruput build
-thruput test
+make test
 ```
 
-`cargo test` runs the shared behavior checks with the native executor.
-`thruput test` builds the RV32 artifact and runs the same checks through
-`tests/test_rv32.rs`. Add behavior checks in `tests/common/mod.rs` and call them
-from both test entry points. Native success does not establish guest execution.
+Expected: the native test `test` and the RV32 guest test `test_rv32` pass.
+Each test calls `hello("Dev")`.
 
-The default lowered artifact is `target/thruput/logging.rv32a`.
-Use the reported path if build output is configured elsewhere. The adjacent
-`.spec.json` describes its public interface and declared events.
-Building and testing locally does not deploy to a network.
+To see the log, turn on syscall logging in the test executor:
 
-For node-backed RPC tests, run `thruput test --integration`. This requires a
-compatible local runtime; see `tests/integration.rs` and `thruput test --help`.
+```sh
+SDK_TEST_ENABLE_SYSCALL_LOGGING=1 cargo test 2>&1 | grep ConsoleLog
+SDK_TEST_ENABLE_SYSCALL_LOGGING=1 thruput test 2>&1 | grep ConsoleLog
+```
 
-## Project layout
+Expected: each command prints a line that ends with `ConsoleLog: Hello Dev`.
+The executor prints every syscall at the trace level, so `grep` keeps only
+the log line.
 
-- `src/implementation.rs`: contract state, methods, errors, and events.
-- `src/lib.rs`: mock registration and public exports.
-- `src/main.rs`: RV32 entrypoint wrapper.
-- `Cargo.toml` and `.cargo/`: native/guest features and build configuration.
-- `thruput.toml`: project network profiles and build settings.
+## Read
 
-Keep the generated build configuration and dependency pins unless your change
-requires an update. Comments in the manifest explain the feature contracts.
+1. [Contract](src/implementation.rs): `Contract::hello`.
+2. [Checks](tests/common/mod.rs): the shared test. [test.rs](tests/test.rs)
+   runs it natively and [test_rv32.rs](tests/test_rv32.rs) runs it in the
+   guest.
+
+## Differences from the Soroban version
+
+| Soroban | Thruput | Why |
+| --- | --- | --- |
+| `hello(env: Env, value: Symbol)` | `hello(value: &str)` | Thruput has no `Symbol` type. A borrowed string reads the argument without a copy. It also accepts text that a `Symbol` refuses, such as spaces or more than 32 characters. |
+| `log!(&env, "Hello {}", value)` | `log(format!("Hello {value}").as_bytes())` | The `log` syscall takes bytes, so the contract formats the message itself. `format!` needs `alloc`, which the guest `thruput-sdk` dependency enables. |
+| `log!` compiles to nothing in release builds, unless you build with the `release-with-logs` profile | `log` is in every build | The guest build makes the call. The test executor prints it only when `SDK_TEST_ENABLE_SYSCALL_LOGGING` is set. On a network, the log is not visible to applications. |
+| `env.logs().all()` returns the log lines, and the test compares them | The test checks only that the call succeeds | A Thruput test cannot read the log. Use the commands above to see it. |
+| `env.register_at` a fixed address | `deploy_contract` with a nonce | The Soroban test fixes the address only because the expected log line contains it. The Thruput log line has no address. |
+
+To log only while you develop, use `debug_log!` instead. It prints in native
+builds, such as `cargo test`, and compiles to nothing in the guest. The
+[increment](../increment/README.md) port uses it.

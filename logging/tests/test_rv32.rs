@@ -13,9 +13,9 @@ fn thruput_artifact(file_name: &str) -> PathBuf {
 
 #[test]
 #[ignore = "requires RV32 build — run via `thruput test`"]
-fn test_deploy_rv32() {
+fn test_rv32() {
     let contract = load_rv32_contract(thruput_artifact("logging.rv32a"));
     let env = TestEnvironment::no_cost();
     let hash = env.setup_create_contract(&contract);
-    common::initializes(&env, &hash);
+    common::logs_hello(&env, &hash);
 }

@@ -1,10 +1,12 @@
+use alloc::format;
 use thruput_sdk::*;
 
-#[derive(Debug)]
-#[thruput_sdk::storage]
-pub struct Contract {}
+pub struct Contract;
 
 #[contract]
 impl Contract {
-    pub fn initialize(&mut self) {}
+    pub fn hello(value: &str) {
+        // `log` sends bytes to the node's log, so format the message first.
+        log(format!("Hello {value}").as_bytes());
+    }
 }
