@@ -54,6 +54,7 @@ so both must pass.
 | [events](events/README.md) | Ported |
 | [errors](errors/README.md) | Ported |
 | [logging](logging/README.md) | Ported |
+| [custom_types](custom_types/README.md) | Ported |
 
 ## Read more
 

@@ -1,45 +1,48 @@
-# custom-types
+# Custom Types
 
-A Rust contract for Thruput's RV32 runtime. Start in
-[src/implementation.rs](src/implementation.rs) and
-[tests/common/mod.rs](tests/common/mod.rs).
+A counter that stores a custom type. `State` holds the count and the last
+increment. `increment(incr)` adds `incr` to the count and returns the new
+count. `get_state` returns the whole `State`.
 
-## Setup
-
-Install the Thruput CLI and Rust with rustup. Cargo uses the toolchain in
-`rust-toolchain.toml` and fetches dependencies from crates.io. Native tests
-download the test executor on supported platforms. See the
-[getting started guide](https://www.thruput.network/docs/start/getting-started/)
-for installation.
+Source: [soroban-examples/custom_types](https://github.com/stellar/soroban-examples/tree/main/custom_types)
 
 ## Test and build
 
 ```sh
-cargo test
-thruput build
-thruput test
+make test
 ```
 
-`cargo test` runs the shared behavior checks with the native executor.
-`thruput test` builds the RV32 artifact and runs the same checks through
-`tests/test_rv32.rs`. Add behavior checks in `tests/common/mod.rs` and call them
-from both test entry points. Native success does not establish guest execution.
+Expected: two native tests and two RV32 guest tests pass.
 
-The default lowered artifact is `target/thruput/custom_types.rv32a`.
-Use the reported path if build output is configured elsewhere. The adjacent
-`.spec.json` describes its public interface and declared events.
-Building and testing locally does not deploy to a network.
+- `test` and `test_rv32`: increments of 1 and 10 return 1 and 11. The state
+  is then `{ count: 11, last_incr: 10 }`. This is the Soroban test.
+- `test_overflow` and `test_overflow_rv32`: an increment past `u32::MAX`
+  throws `IncrementError::Overflow`, and the state does not change.
 
-For node-backed RPC tests, run `thruput test --integration`. This requires a
-compatible local runtime; see `tests/integration.rs` and `thruput test --help`.
+`make build` writes `State` to `target/thruput/custom_types.spec.json`, as a
+struct with its two fields.
 
-## Project layout
+## Read
 
-- `src/implementation.rs`: contract state, methods, errors, and events.
-- `src/lib.rs`: mock registration and public exports.
-- `src/main.rs`: RV32 entrypoint wrapper.
-- `Cargo.toml` and `.cargo/`: native/guest features and build configuration.
-- `thruput.toml`: project network profiles and build settings.
+1. [Contract](src/implementation.rs): `State`, `increment`, and `get_state`.
+2. [Checks](tests/common/mod.rs): the shared tests. [test.rs](tests/test.rs)
+   runs them natively and [test_rv32.rs](tests/test_rv32.rs) runs them in the
+   guest.
 
-Keep the generated build configuration and dependency pins unless your change
-requires an update. Comments in the manifest explain the feature contracts.
+## Differences from the Soroban version
+
+The storage and the write are as in the increment port: a typed `Value`
+field and an exclusive write. Its
+[README](../increment/README.md#differences-from-the-soroban-version) gives
+the reasons.
+
+| Soroban | Thruput | Why |
+| --- | --- | --- |
+| `#[contracttype]` | `#[contract_type]` | The macro gives `State` its encoding, so it can be stored, passed, and returned. The contract spec records it as a struct. The derives are the same. |
+| Instance storage under the key `STATE` | The storage field `state: Value<State>` | Thruput contracts declare their storage as typed fields. |
+| `get_state(env: Env)`, also called from `increment` | `get_state(&self)`, with `#[contract(effect = "readOnly")]` | It reads storage, so it takes `&self`. The spec declares that it changes no state. |
+| `state.count += incr`, with `overflow-checks = true` | `checked_add(incr)`, which throws `IncrementError::Overflow` | Thruput release builds set `overflow-checks = false`. Without the check, an increment past `u32::MAX` returns 0 in the guest. `test_overflow_rv32` fails if you replace the check with `+=`. |
+| `client.get_state()` | `get_state` in a test transaction | Thruput tests call the contract inside a transaction. |
+
+The overflow test is new. In the Soroban version, a host panic stops the
+overflow.
