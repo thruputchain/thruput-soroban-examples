@@ -30,7 +30,7 @@ fields.
 ## Differences from the Soroban version
 
 The counter is the same as in the increment port: a `Value<u32>` field, a
-checked increment, and an exclusive write. Its
+`checked_add(1).unwrap()`, and an exclusive write. Its
 [README](../increment/README.md#differences-from-the-soroban-version) gives
 the reasons. The event is different:
 

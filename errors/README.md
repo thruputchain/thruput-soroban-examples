@@ -40,7 +40,7 @@ The counter is the same as in the increment port: a `Value<u32>` field and an
 exclusive write. Its
 [README](../increment/README.md#differences-from-the-soroban-version) gives
 the reasons. The count can be at most 5, so `count + 1` cannot overflow and
-this port has no `Overflow` error. The error handling is different:
+this port has no overflow check. The error handling is different:
 
 | Soroban | Thruput | Why |
 | --- | --- | --- |

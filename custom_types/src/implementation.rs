@@ -8,18 +8,13 @@ pub struct State {
     pub last_incr: u32,
 }
 
-#[contract_exception]
-pub enum IncrementError {
-    Overflow = 1,
-}
-
 #[derive(Debug)]
 #[thruput_sdk::storage]
 pub struct IncrementContract {
     state: Value<State>,
 }
 
-#[contract(throws = IncrementError)]
+#[contract]
 impl IncrementContract {
     /// Increment increments an internal counter, and returns the value.
     pub fn increment(&mut self, incr: u32) -> u32 {
@@ -27,11 +22,9 @@ impl IncrementContract {
         let mut state = self.get_state();
 
         // Increment the count. Release guest builds do not check overflow,
-        // so check it here.
-        state.count = state
-            .count
-            .checked_add(incr)
-            .unwrap_or_else(|| throw(IncrementError::Overflow));
+        // so `checked_add` and `unwrap` panic on overflow, as `+=` does in
+        // Soroban.
+        state.count = state.count.checked_add(incr).unwrap();
         state.last_incr = incr;
 
         // Save the count. The exclusive write lets only one transaction in a

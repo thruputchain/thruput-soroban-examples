@@ -10,18 +10,13 @@ pub struct IncrementEvent {
     pub count: u32,
 }
 
-#[contract_exception]
-pub enum IncrementError {
-    Overflow = 1,
-}
-
 #[derive(Debug)]
 #[thruput_sdk::storage]
 pub struct IncrementContract {
     count: Value<u32>,
 }
 
-#[contract(throws = IncrementError, emits(IncrementEvent))]
+#[contract(emits(IncrementEvent))]
 impl IncrementContract {
     /// Increment increments an internal counter, and returns the value.
     pub fn increment(&mut self) -> u32 {
@@ -29,10 +24,9 @@ impl IncrementContract {
         let count = self.count.try_get().none_if_missing().unwrap_or(0);
 
         // Increment the count. Release guest builds do not check overflow,
-        // so check it here.
-        let count = count
-            .checked_add(1)
-            .unwrap_or_else(|| throw(IncrementError::Overflow));
+        // so `checked_add` and `unwrap` panic on overflow, as `+=` does in
+        // Soroban.
+        let count = count.checked_add(1).unwrap();
 
         // Save the count. The exclusive write lets only one transaction in a
         // block change the count, so each call returns a different value.

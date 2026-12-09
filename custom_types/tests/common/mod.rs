@@ -1,4 +1,4 @@
-use custom_types::{IncrementContractClient, IncrementError, State};
+use custom_types::{IncrementContractClient, State};
 use thruput_sdk::*;
 
 static NONCE: SHA256Hash = thruput_sdk::sha256_static!("CUSTOM_TYPES_NONCE");
@@ -63,8 +63,8 @@ pub fn increments_and_stores_state(env: &TestEnvironmentHandle, contract_hash: &
     );
 }
 
-/// An increment past `u32::MAX` throws `IncrementError::Overflow` and leaves
-/// the state unchanged.
+/// An increment past `u32::MAX` panics, which faults the call, and leaves the
+/// state unchanged.
 pub fn rejects_overflow(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
     let address = deploy(env, contract_hash);
 
@@ -72,10 +72,7 @@ pub fn rejects_overflow(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash)
         increment(env, address, u32::MAX).assert_return_as::<u32>(),
         u32::MAX
     );
-    assert_eq!(
-        increment(env, address, 1).assert_abort_as::<IncrementError>(),
-        IncrementError::Overflow
-    );
+    increment(env, address, 1).assert_fault();
     assert_eq!(
         get_state(env, address),
         State {

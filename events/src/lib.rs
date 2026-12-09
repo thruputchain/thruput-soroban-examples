@@ -6,5 +6,4 @@ mod implementation;
 
 pub use implementation::IncrementContract;
 pub use implementation::IncrementContractClient;
-pub use implementation::IncrementError;
 pub use implementation::IncrementEvent;

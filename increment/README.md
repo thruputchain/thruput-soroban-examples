@@ -36,7 +36,7 @@ To see the log line, run `cargo test -- --nocapture`. Each call prints
 | Instance storage under the key `COUNTER` | The storage field `count: Value<u32>` | Thruput contracts declare their storage as typed fields. |
 | `get(&COUNTER).unwrap_or(0)` | `try_get().none_if_missing().unwrap_or(0)` | A missing value still reads as 0. `none_if_missing` throws any error other than a missing value. |
 | `log!(&env, ...)` | `debug_log!(...)` | Soroban logs only in debug builds. `debug_log!` prints in native builds, such as `cargo test`, and compiles to nothing in the guest. |
-| `count += 1`, with `overflow-checks = true` | `checked_add(1)`, which throws `IncrementError::Overflow` | Thruput release builds set `overflow-checks = false`, so `+` wraps to 0 in the guest. The contract checks overflow itself. |
+| `count += 1`, with `overflow-checks = true` | `checked_add(1).unwrap()` | Thruput release builds set `overflow-checks = false`, so `+=` wraps to 0 in the guest. `checked_add` and `unwrap` panic on overflow instead, as `+=` does in Soroban. |
 | `set(&COUNTER, &count)` | `set_exclusive(&count)` | Transactions in one block all read the same committed count. With a plain `set`, two calls in one block would both write 1 and the second update would be lost. The exclusive write lets one call change the count in each block and excludes the others. |
 | `extend_ttl(50, 100)` | Removed | Thruput storage has no TTL. Data stays until it is deleted. The contract pays the storage deposit, so fund it when you deploy it with `thruput deploy --fund`. |
 | One `Env`, three calls | One transaction and one block for each call | Thruput tests call the contract inside a transaction. A transaction must be in a committed block before the next transaction can read its write. |
