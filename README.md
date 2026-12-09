@@ -64,6 +64,7 @@ so both must pass.
 | [workspace](workspace/README.md) | Ported |
 | [pause](pause/README.md) | Ported |
 | [increment_with_pause](increment_with_pause/README.md) | Ported |
+| [auth](auth/README.md) | Ported |
 
 ## Read more
 
