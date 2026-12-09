@@ -327,10 +327,6 @@ impl ERC20Admin for Token {
         decimals: u32,
         policy: Policy,
     ) {
-        ensure(
-            !policy.auth_required && !policy.auth_revocable && !policy.clawback_enabled,
-            ERC20ControlsError::InvalidPolicy,
-        );
         self.init(&Config {
             admin: get_caller(),
             minter: *minter,
@@ -338,6 +334,12 @@ impl ERC20Admin for Token {
             symbol: Some(symbol),
             decimals: Some(decimals),
         });
+        // After `init`, so a second call throws `AlreadyInitialized`. An
+        // abort undoes the write.
+        ensure(
+            !policy.auth_required && !policy.auth_revocable && !policy.clawback_enabled,
+            ERC20ControlsError::InvalidPolicy,
+        );
     }
 
     fn admin(&self) -> ContractAddress {

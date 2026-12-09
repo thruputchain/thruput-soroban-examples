@@ -30,9 +30,9 @@ Expected: ten native tests and ten RV32 guest tests pass.
 | Test | What it checks |
 | --- | --- |
 | `test` | The Soroban test: mint, approve, transfer, transfer from, change the admin, and approve again. |
-| `test_admin_and_minter` | Only the minter can mint, and only the admin can change either role. After `set_admin`, the old admin is still the minter until the new admin calls `set_minter`. |
-| `test_open_policy_only` | Initializing with holder authorization or clawback throws `ERC20ControlsError::InvalidPolicy`. |
-| `test_burn` | The Soroban test: burn from an allowance, then burn directly. |
+| `test_admin_and_minter` | The initializer sets a separate admin and minter. Only the minter can mint, and only the admin can change either role. After `set_admin`, the minter stays the same until the new admin calls `set_minter`. |
+| `test_open_policy_only` | Initializing with a policy that requires holder authorization throws `ERC20ControlsError::InvalidPolicy`. |
+| `test_burn` | The Soroban test: burn from an allowance, then burn directly. Each burn also lowers the total supply. |
 | `transfer_insufficient_balance` | The Soroban test: the transfer throws `ERC20Error::TooLarge`. |
 | `transfer_from_insufficient_allowance` | The Soroban test: the transfer throws `ERC20Error::TooLarge`. |
 | `decimal_is_over_eighteen` | The Soroban test: initializing with 19 decimals throws `TokenError::DecimalsTooLarge`. |
@@ -60,7 +60,7 @@ Expected: ten native tests and ten RV32 guest tests pass.
 | --- | --- | --- |
 | `transfer(from, to, amount)` with `from.require_auth()` | `transfer(receiver, amount)`, from the caller | The caller is the owner. The same holds for `burn(amount)`. |
 | `transfer_from(spender, from, to, amount)` with `spender.require_auth()` | `transfer_from(owner, receiver, amount)`, by the caller as spender | The caller is the spender. The same holds for `burn_from(owner, amount)`. |
-| `approve(from, spender, amount, expiration_ledger)`: an absolute, expiring allowance | `reset_allowance(spender, until)` then `adjust_allowance(spender, amount)`, in one transaction | Thruput allowances change by signed differences, which merge with concurrent spending. `reset_allowance` sets the allowance to zero with an expiry, under an exclusive lock that covers the following `adjust_allowance`. The tests' `approve` helper shows this. |
+| `approve(from, spender, amount, expiration_ledger)`: an absolute, expiring allowance | `reset_allowance(spender, until)` then `adjust_allowance(spender, amount)`, in one transaction. For zero, `delete_allowance(spender)` | Thruput allowances change by signed differences, which merge with concurrent spending. `reset_allowance` sets the allowance to zero with an expiry, under an exclusive lock that covers the following `adjust_allowance`. `delete_allowance` removes the allowance and frees its storage. The tests' `approve` helper shows both. |
 | `expiration_ledger`, a ledger number | `until`, a block height, inclusive | Thruput measures time in blocks. |
 | `approve` panics if the expiration is in the past and the amount is positive | `reset_allowance` accepts any block | The allowance is then expired at once. |
 | `allowance(from, spender)` and `balance(id)` | `allowance(owner, spender)` and `get_balance_of(addr)` | The `ERC20` names. `get_balance` returns the caller's balance. |
