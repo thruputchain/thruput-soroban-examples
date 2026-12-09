@@ -52,6 +52,7 @@ so both must pass.
 | [hello_world](hello_world/README.md) | Ported |
 | [increment](increment/README.md) | Ported |
 | [events](events/README.md) | Ported |
+| [errors](errors/README.md) | Ported |
 
 ## Read more
 

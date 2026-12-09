@@ -1,45 +1,52 @@
-# errors
+# Errors
 
-A Rust contract for Thruput's RV32 runtime. Start in
-[src/implementation.rs](src/implementation.rs) and
-[tests/common/mod.rs](tests/common/mod.rs).
+The [increment](../increment/README.md) contract, with a limit. `increment`
+returns 1 to 5. After that, it throws `Error::LimitReached` and the count stays
+at 5.
 
-## Setup
-
-Install the Thruput CLI and Rust with rustup. Cargo uses the toolchain in
-`rust-toolchain.toml` and fetches dependencies from crates.io. Native tests
-download the test executor on supported platforms. See the
-[getting started guide](https://www.thruput.network/docs/start/getting-started/)
-for installation.
+Source: [soroban-examples/errors](https://github.com/stellar/soroban-examples/tree/main/errors)
 
 ## Test and build
 
 ```sh
-cargo test
-thruput build
-thruput test
+make test
 ```
 
-`cargo test` runs the shared behavior checks with the native executor.
-`thruput test` builds the RV32 artifact and runs the same checks through
-`tests/test_rv32.rs`. Add behavior checks in `tests/common/mod.rs` and call them
-from both test entry points. Native success does not establish guest execution.
+Expected: two native tests and two RV32 guest tests pass.
 
-The default lowered artifact is `target/thruput/errors.rv32a`.
-Use the reported path if build output is configured elsewhere. The adjacent
-`.spec.json` describes its public interface and declared events.
-Building and testing locally does not deploy to a network.
+- `test` and `test_rv32`: a caller uses `try_increment`. It gets 1 to 5, and
+  then catches `Error::LimitReached`.
+- `test_panic` and `test_panic_rv32`: a caller uses `increment` and does not
+  catch the error. The sixth and seventh transactions abort with
+  `Error::LimitReached`.
 
-For node-backed RPC tests, run `thruput test --integration`. This requires a
-compatible local runtime; see `tests/integration.rs` and `thruput test --help`.
+To see the log line, run `cargo test -- --nocapture`. Each call prints
+`count: <value before the increment>`.
 
-## Project layout
+`make build` writes the error declaration to
+`target/thruput/errors.spec.json`.
 
-- `src/implementation.rs`: contract state, methods, errors, and events.
-- `src/lib.rs`: mock registration and public exports.
-- `src/main.rs`: RV32 entrypoint wrapper.
-- `Cargo.toml` and `.cargo/`: native/guest features and build configuration.
-- `thruput.toml`: project network profiles and build settings.
+## Read
 
-Keep the generated build configuration and dependency pins unless your change
-requires an update. Comments in the manifest explain the feature contracts.
+1. [Contract](src/implementation.rs): `Error` and
+   `IncrementContract::increment`.
+2. [Checks](tests/common/mod.rs): the shared tests. [test.rs](tests/test.rs)
+   runs them natively and [test_rv32.rs](tests/test_rv32.rs) runs them in the
+   guest.
+
+## Differences from the Soroban version
+
+The counter is the same as in the increment port: a `Value<u32>` field and an
+exclusive write. Its
+[README](../increment/README.md#differences-from-the-soroban-version) gives
+the reasons. The count can be at most 5, so `count + 1` cannot overflow and
+this port has no `Overflow` error. The error handling is different:
+
+| Soroban | Thruput | Why |
+| --- | --- | --- |
+| `#[contracterror]`, `#[repr(u32)]`, and derives | `#[contract_exception]` | The macro gives the type its code, derives, and encoding. `throws = Error` on the contract adds the error to the contract spec and the generated bindings. |
+| `increment` returns `Result<u32, Error>` | `increment` returns `u32` | Thruput methods do not return errors. They throw them. |
+| `Err(Error::LimitReached)` | `throw(Error::LimitReached)` | A throw aborts the call and discards its writes, as an `Err` return does in Soroban. |
+| `try_increment()` returns `Ok(Ok(n))` or `Err(Ok(Error::LimitReached))` | `try_increment()` returns `Ok(n)` or `Err(CallError)` | A `CallError` holds the thrown error without decoding it. `try_as::<Error>()` decodes it as the type you name. |
+| `#[should_panic(expected = "HostError: Error(Contract, #1)")]` | `assert_abort_as::<Error>()` returns `Error::LimitReached` | An error that no caller catches aborts the whole transaction. The test checks which error the transaction aborted with. |
+| `log!` and `env.logs().all()` | `debug_log!`, printed with `--nocapture` | `debug_log!` prints in native builds and compiles to nothing in the guest. |
