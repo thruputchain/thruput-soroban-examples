@@ -36,12 +36,12 @@ Expected: five native tests and five RV32 guest tests pass.
 
 | Soroban | Thruput | Notes |
 | --- | --- | --- |
-| `Symbol` | `Symbol`, an alias for `heapless::String<32>` | A bounded string. The spec records it as `string`, without the limit. |
+| `Symbol` | `Symbol`, an alias for `heapless::String<32>` | A bounded string. The spec records it as `string`, without the limit. Thruput has no `Symbol` type and does not need one: Soroban uses symbols for storage keys, event topics, and method names, and Thruput uses typed storage fields, event signatures, and hashed entrypoint IDs. |
 | `String` | `alloc::string::String` | Allowed as a method argument and result. A `#[contract_type]` field must be bounded, so `Test.c` uses `Symbol`. |
 | `Bytes` | `Vec<u8>` | The spec records it as `vec<u8>`. |
 | `BytesN<9>` | `[u8; 9]` | |
 | `Vec<u32>` | `alloc::vec::Vec<u32>` | |
-| `Map<u32, bool>` | `Vec<(u32, bool)>` | Thruput has no map type for arguments, results, or custom types. A list of pairs does not keep keys unique or sorted. |
+| `Map<u32, bool>` | `Vec<(u32, bool)>` | Thruput has no map value type for arguments, results, or custom types. A list of pairs does not keep keys unique or sorted. For keyed data in contract storage, use `storage::Map`. |
 | `(Symbol, u32)`, `Option<u32>` | The same Rust types | |
 | `U256`, `I256` | `U256`, `I256` from the SDK | |
 | `Address` | `ContractAddress` | |
