@@ -135,9 +135,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
 
 [[package]]
+name = "contract-a"
+version = "0.1.0"
+dependencies = [
+ "thruput-sdk",
+]
+
+[[package]]
 name = "contract-b"
 version = "0.1.0"
 dependencies = [
+ "contract-a",
  "contract-b",
  "serde_json",
  "thruput-json-rpc-client",

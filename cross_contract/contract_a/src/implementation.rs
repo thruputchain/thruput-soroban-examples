@@ -1,10 +1,10 @@
 use thruput_sdk::*;
 
-#[derive(Debug)]
-#[thruput_sdk::storage]
-pub struct Contract {}
+pub struct ContractA;
 
 #[contract]
-impl Contract {
-    pub fn initialize(&mut self) {}
+impl ContractA {
+    pub fn add(x: u32, y: u32) -> u32 {
+        x.checked_add(y).expect("no overflow")
+    }
 }
