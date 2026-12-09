@@ -1,6 +1,6 @@
 # hello-world agent guide
 
-Scaffolded with Thruput 0.48.1, template `minimal`.
+Scaffolded with Thruput 0.49.1, template `minimal`.
 Start with [README.md](README.md), the manifests, and nearby tests. Use the
 project's resolved SDK and toolchain; change pins only when the task requires it.
 
