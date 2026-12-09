@@ -66,6 +66,7 @@ so both must pass.
 | [increment_with_pause](increment_with_pause/README.md) | Ported |
 | [auth](auth/README.md) | Ported |
 | [deployer](deployer/README.md) | Ported |
+| [token](token/README.md) | Ported |
 
 ## Read more
 

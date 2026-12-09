@@ -11,11 +11,72 @@ fn thruput_artifact(file_name: &str) -> PathBuf {
         .join(file_name)
 }
 
-#[test]
-#[ignore = "requires RV32 build — run via `thruput test`"]
-fn test_deploy_rv32() {
+fn setup() -> (TestEnvironmentHandle, SHA256Hash) {
     let contract = load_rv32_contract(thruput_artifact("token.rv32a"));
     let env = TestEnvironment::no_cost();
     let hash = env.setup_create_contract(&contract);
-    common::initializes(&env, &hash);
+    (env, hash)
+}
+
+#[test]
+#[ignore = "requires RV32 build — run via `thruput test`"]
+fn test_rv32() {
+    let (env, hash) = setup();
+    common::token_flow(&env, &hash);
+}
+
+#[test]
+#[ignore = "requires RV32 build — run via `thruput test`"]
+fn test_only_admin_mints_rv32() {
+    let (env, hash) = setup();
+    common::only_admin_mints(&env, &hash);
+}
+
+#[test]
+#[ignore = "requires RV32 build — run via `thruput test`"]
+fn test_burn_rv32() {
+    let (env, hash) = setup();
+    common::burns(&env, &hash);
+}
+
+#[test]
+#[ignore = "requires RV32 build — run via `thruput test`"]
+fn transfer_insufficient_balance_rv32() {
+    let (env, hash) = setup();
+    common::refuses_insufficient_balance(&env, &hash);
+}
+
+#[test]
+#[ignore = "requires RV32 build — run via `thruput test`"]
+fn transfer_from_insufficient_allowance_rv32() {
+    let (env, hash) = setup();
+    common::refuses_insufficient_allowance(&env, &hash);
+}
+
+#[test]
+#[ignore = "requires RV32 build — run via `thruput test`"]
+fn decimal_is_over_eighteen_rv32() {
+    let (env, hash) = setup();
+    common::refuses_more_than_eighteen_decimals(&env, &hash);
+}
+
+#[test]
+#[ignore = "requires RV32 build — run via `thruput test`"]
+fn test_zero_allowance_rv32() {
+    let (env, hash) = setup();
+    common::zero_transfer_from_needs_no_allowance(&env, &hash);
+}
+
+#[test]
+#[ignore = "requires RV32 build — run via `thruput test`"]
+fn test_allowance_expires_rv32() {
+    let (env, hash) = setup();
+    common::allowance_expires(&env, &hash);
+}
+
+#[test]
+#[ignore = "requires RV32 build — run via `thruput test`"]
+fn test_erc20_conformance_rv32() {
+    let (env, hash) = setup();
+    common::passes_erc20_conformance(&env, &hash);
 }
