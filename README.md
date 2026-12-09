@@ -56,6 +56,7 @@ so both must pass.
 | [logging](logging/README.md) | Ported |
 | [custom_types](custom_types/README.md) | Ported |
 | [other_custom_types](other_custom_types/README.md) | Ported |
+| [alloc](alloc/README.md) | Ported |
 
 ## Read more
 

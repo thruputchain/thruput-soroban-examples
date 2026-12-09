@@ -1,16 +1,21 @@
-use alloc_contract::ContractClient;
+use alloc_contract::AllocContractClient;
 use thruput_sdk::*;
 
-static NONCE: SHA256Hash = thruput_sdk::sha256_static!("ALLOC_CONTRACT_NONCE");
+static NONCE: SHA256Hash = thruput_sdk::sha256_static!("ALLOC_NONCE");
 
 // Both test entry points call this function with their registered contract.
-pub fn initializes(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
+
+/// The Soroban test: the sums of 0..1, 0..2, and 0..5.
+pub fn sums(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
     let result = env.transact(|tx| {
-        tx.call(&ContractAddress::named("test_deploy")).run(|| {
+        tx.call(&ContractAddress::named("caller")).run(|| {
             let address = deploy_contract(&NONCE, contract_hash);
-            ContractClient::new(&address).initialize();
+            let client = AllocContractClient::new(&address);
+
+            assert_eq!(client.sum(1), 0);
+            assert_eq!(client.sum(2), 1);
+            assert_eq!(client.sum(5), 10);
         })
     });
     result.assert_success();
-    result.assert_no_events();
 }

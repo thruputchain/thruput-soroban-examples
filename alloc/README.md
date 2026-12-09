@@ -1,45 +1,45 @@
-# alloc-contract
+# Alloc
 
-A Rust contract for Thruput's RV32 runtime. Start in
-[src/implementation.rs](src/implementation.rs) and
-[tests/common/mod.rs](tests/common/mod.rs).
+`sum(count)` puts the numbers `0..count` into a heap-allocated vector, then
+returns their sum. The contract stores no state.
 
-## Setup
-
-Install the Thruput CLI and Rust with rustup. Cargo uses the toolchain in
-`rust-toolchain.toml` and fetches dependencies from crates.io. Native tests
-download the test executor on supported platforms. See the
-[getting started guide](https://www.thruput.network/docs/start/getting-started/)
-for installation.
+Source: [soroban-examples/alloc](https://github.com/stellar/soroban-examples/tree/main/alloc)
 
 ## Test and build
 
 ```sh
-cargo test
-thruput build
-thruput test
+make test
 ```
 
-`cargo test` runs the shared behavior checks with the native executor.
-`thruput test` builds the RV32 artifact and runs the same checks through
-`tests/test_rv32.rs`. Add behavior checks in `tests/common/mod.rs` and call them
-from both test entry points. Native success does not establish guest execution.
+Expected: the native test `test` and the RV32 guest test `test_rv32` pass.
+`sum(1)`, `sum(2)`, and `sum(5)` return 0, 1, and 10.
 
-The default lowered artifact is `target/thruput/alloc_contract.rv32a`.
-Use the reported path if build output is configured elsewhere. The adjacent
-`.spec.json` describes its public interface and declared events.
-Building and testing locally does not deploy to a network.
+## Read
 
-For node-backed RPC tests, run `thruput test --integration`. This requires a
-compatible local runtime; see `tests/integration.rs` and `thruput test --help`.
+1. [Contract](src/implementation.rs): `AllocContract::sum`.
+2. [Checks](tests/common/mod.rs): the shared test. [test.rs](tests/test.rs)
+   runs it natively and [test_rv32.rs](tests/test_rv32.rs) runs it in the
+   guest.
 
-## Project layout
+## Guest memory
 
-- `src/implementation.rs`: contract state, methods, errors, and events.
-- `src/lib.rs`: mock registration and public exports.
-- `src/main.rs`: RV32 entrypoint wrapper.
-- `Cargo.toml` and `.cargo/`: native/guest features and build configuration.
-- `thruput.toml`: project network profiles and build settings.
+The guest has 64 KiB of memory by default. That is also the default network
+limit, `max_rv32_memory_bytes`. In the guest, `sum(2048)` succeeds and
+`sum(2049)` faults with no message: the vector grows from 8 KiB to 16 KiB, and
+the allocation fails.
 
-Keep the generated build configuration and dependency pins unless your change
-requires an update. Comments in the manifest explain the feature contracts.
+A contract can declare more memory with `initial_memory_bytes` under
+`[package.metadata.thruput]` in `Cargo.toml`. A network refuses the contract if
+the value is above its `max_rv32_memory_bytes`. On a local node, raise the
+limit with `thruput node --network-config max_rv32_memory_bytes=<size>`.
+
+## Differences from the Soroban version
+
+| Soroban | Thruput | Why |
+| --- | --- | --- |
+| Package `soroban-alloc-contract` | Package `alloc-contract`, in the folder `alloc` | `thruput new` refuses the name `alloc`, because it shadows Rust's `alloc` crate. |
+| `soroban-sdk` with the `alloc` feature | The guest `thruput-sdk` dependency has the `alloc` feature | Both SDKs need the feature for heap allocation. |
+| `sum(_env: Env, count: u32)` | `sum(count: u32)` | Thruput methods have no `Env`. The contract has no storage, so `sum` takes no `self`. |
+| `sum += i`, with `overflow-checks = true` | `sum.checked_add(i).unwrap()` | Thruput release builds wrap on overflow. `checked_add` and `unwrap` panic instead, as `+=` does in Soroban. With 64 KiB, the guest runs out of memory long before the sum can overflow, at about `count = 92682`. |
+| About 40 MiB of memory for each transaction, a network setting | 64 KiB for each contract by default | See [Guest memory](#guest-memory). |
+| The test prints `env.logs()` | No log output | The contract logs nothing. |
