@@ -71,6 +71,7 @@ so both must pass.
 | [timelock](timelock/README.md) | Ported |
 | [single_offer](single_offer/README.md) | Ported |
 | [liquidity_pool](liquidity_pool/README.md) | Ported |
+| [deep_contract_auth](deep_contract_auth/README.md) | Ported |
 
 ## Read more
 

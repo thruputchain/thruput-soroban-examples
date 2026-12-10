@@ -11,11 +11,33 @@ fn thruput_artifact(file_name: &str) -> PathBuf {
         .join(file_name)
 }
 
+fn setup() -> (
+    TestEnvironmentHandle,
+    ContractHash<contract_c::ContractCClient>,
+) {
+    let env = TestEnvironment::no_cost();
+    let c = load_rv32_contract(thruput_artifact("contract_c.rv32a"));
+    let c_hash = ContractHash::new(env.setup_create_contract(&c));
+    (env, c_hash)
+}
+
 #[test]
 #[ignore = "requires RV32 build — run via `thruput test`"]
-fn test_deploy_rv32() {
-    let contract = load_rv32_contract(thruput_artifact("contract_c.rv32a"));
-    let env = TestEnvironment::no_cost();
-    let hash = env.setup_create_contract(&contract);
-    common::initializes(&env, &hash);
+fn test_authorizers_token_rv32() {
+    let (env, c_hash) = setup();
+    common::accepts_the_authorizers_token(&env, c_hash);
+}
+
+#[test]
+#[ignore = "requires RV32 build — run via `thruput test`"]
+fn test_another_minters_token_rv32() {
+    let (env, c_hash) = setup();
+    common::refuses_another_minters_token(&env, c_hash);
+}
+
+#[test]
+#[ignore = "requires RV32 build — run via `thruput test`"]
+fn test_token_for_another_contract_rv32() {
+    let (env, c_hash) = setup();
+    common::refuses_a_token_for_another_contract(&env, c_hash);
 }
