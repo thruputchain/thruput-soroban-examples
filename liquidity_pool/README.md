@@ -1,45 +1,67 @@
-# liquidity-pool
+# Liquidity pool
 
-A Rust contract for Thruput's RV32 runtime. Start in
-[src/implementation.rs](src/implementation.rs) and
-[tests/common/mod.rs](tests/common/mod.rs).
+A constant-product automated market maker (AMM) with a 0.3% swap fee, for one
+pair of tokens:
 
-## Setup
+- A depositor adds both tokens at the pool's ratio and gets pool shares.
+- Anyone can swap one token for the other.
+- A share owner withdraws their part of both tokens.
 
-Install the Thruput CLI and Rust with rustup. Cargo uses the toolchain in
-`rust-toolchain.toml` and fetches dependencies from crates.io. Native tests
-download the test executor on supported platforms. See the
-[getting started guide](https://www.thruput.network/docs/start/getting-started/)
-for installation.
+The tests use the [token port](../token/README.md) for both tokens.
+
+Source: [soroban-examples/liquidity_pool](https://github.com/stellar/soroban-examples/tree/main/liquidity_pool)
 
 ## Test and build
 
 ```sh
-cargo test
-thruput build
-thruput test
+make test
 ```
 
-`cargo test` runs the shared behavior checks with the native executor.
-`thruput test` builds the RV32 artifact and runs the same checks through
-`tests/test_rv32.rs`. Add behavior checks in `tests/common/mod.rs` and call them
-from both test entry points. Native success does not establish guest execution.
+`make build` builds the token first, because the guest tests load its
+artifact. Expected: six native tests and six RV32 guest tests pass.
 
-The default lowered artifact is `target/thruput/liquidity_pool.rv32a`.
-Use the reported path if build output is configured elsewhere. The adjacent
-`.spec.json` describes its public interface and declared events.
-Building and testing locally does not deploy to a network.
+| Test | What it checks |
+| --- | --- |
+| `test` | The Soroban test: deposit, swap, and withdraw everything. No allowance is left after the swap. |
+| `deposit_amount_zero_should_panic` | The Soroban test: a deposit with a zero amount throws `Error::AmountsNotPositive`. |
+| `swap_reserve_one_nonzero_other_zero` | The Soroban test: a token sent straight to an empty pool does not make a swap possible. |
+| `test_withdraw_needs_shares` | A caller can withdraw only their own shares. |
+| `test_one_pool_change_per_block` | Two swaps in one block are each valid alone, but only one lands. The next block prices against the new reserves. |
+| `test_overflowing_deposit` | A first deposit so large that the share math overflows fails, in the guest too. |
 
-For node-backed RPC tests, run `thruput test --integration`. This requires a
-compatible local runtime; see `tests/integration.rs` and `thruput test --help`.
+## Read
 
-## Project layout
+1. [Contract](src/implementation.rs): the storage, the checked math, then
+   `deposit`, `swap`, and `withdraw`.
+2. [Checks](tests/common/mod.rs): the shared tests. [test.rs](tests/test.rs)
+   runs them natively and [test_rv32.rs](tests/test_rv32.rs) runs them in the
+   guest.
 
-- `src/implementation.rs`: contract state, methods, errors, and events.
-- `src/lib.rs`: mock registration and public exports.
-- `src/main.rs`: RV32 entrypoint wrapper.
-- `Cargo.toml` and `.cargo/`: native/guest features and build configuration.
-- `thruput.toml`: project network profiles and build settings.
+## Differences from the Soroban version
 
-Keep the generated build configuration and dependency pins unless your change
-requires an update. Comments in the manifest explain the feature contracts.
+### Interface and authorization
+
+| Soroban | Thruput | Why |
+| --- | --- | --- |
+| `deposit(to, ..)`, `swap(to, ..)`, and `withdraw(to, ..)` with `to.require_auth()` | `deposit(..)`, `swap(..)`, and `withdraw(..)`, by the caller | The caller is the depositor, the swapper, or the share owner. |
+| The depositor's authorization covers the pool's `transfer` calls | The caller gives the pool allowances, calls the method, and deletes what is left of the allowances, in one transaction | The pool is the token's caller, so it can move the caller's tokens only with an allowance. `deposit` and `swap` may spend less than the allowance, so the transaction deletes the rest. The tests' `deposit` and `submit_swap` helpers show this. |
+| `__constructor(token_a, token_b)` | `initialize(token_a, token_b)`. A second call throws `Error::AlreadyInitialized` | Deploy and initialize in one transaction (`thruput deploy --init initialize`). |
+| `get_rsrvs` | `get_reserves` | Soroban's short symbols allow at most 9 characters. Thruput method names have no such limit. |
+| `panic!` with a message | Typed errors, such as `Error::InAmountOverMax` and `Error::InsufficientShares` | A guest panic has no message, so a typed error keeps the tests meaningful. |
+| The tests check `env.auths()` after each call | Each call is made by the address that Soroban's test checks | Thruput has no authorization tree. See the [auth port](../auth/README.md#how-authorization-differs). |
+| `contractmeta!` adds a description to the Wasm | Not ported | A Thruput contract spec has no free-form metadata. |
+
+### Behavior and storage
+
+| Soroban | Thruput | Why |
+| --- | --- | --- |
+| Reserves and total shares in separate instance entries | One `Value<Pool>` with both reserves and the total shares, written with `set_exclusive` | Each deposit, swap, and withdrawal prices against the reserves at the start of the block. The exclusive write lets only one of them land in each block. With a plain `set`, two swaps in one block both land: each pays out against the same reserves, and one pool write replaces the other, so the pool's books no longer match its tokens. `test_one_pool_change_per_block` shows this. |
+| Soroban runs transactions one after another, so many swaps can use one pool in a ledger, each at the price that the one before left | One deposit, swap, or withdrawal per pool in each block | A constant-product price depends on every trade before it, so trades on one pool cannot merge. For high throughput, a batch auction prices all orders in a block together. thruput-examples' [speedex](https://github.com/thruputchain/thruput-examples/tree/main/contracts/speedex) shows this. |
+| `deposit`, `swap`, and `withdraw` read the pool's token balances from the token contracts | The pool computes its balances from its reserves and the amounts that it moves | The pool knows every amount it moves, so it needs no call to the tokens. Tokens sent straight to the pool stay there, and the pool does not count them. In Soroban, the next deposit, swap, or withdrawal counts them. |
+| Shares in persistent entries, read, changed, and written | `Map<ContractAddress, Balance>`. A deposit credits shares lazily, and a withdrawal debits them with a checked decrease | The `Balance` pattern from the token port. A missing entry reads as zero. |
+| `num_integer::Roots::sqrt` | `i128::isqrt` | It is in Rust's `core`, so no dependency is needed. |
+| `*`, `/`, `+`, and `-` panic on overflow | `add`, `sub`, `mul`, and `div` helpers with `checked_*(..).unwrap()` | Release guest builds do not check overflow, so plain `*` wraps in the guest and native tests still panic. With plain `*`, `test_overflowing_deposit` passes natively, and in the guest the deposit mints a wrapped number of shares. |
+
+On a network, the pool pays the storage deposits for its state and share
+balances, so deploy it with `thruput deploy --fund`. The tests use
+`TestEnvironment::no_cost()`, which turns storage costs off.

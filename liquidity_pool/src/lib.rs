@@ -4,5 +4,4 @@ thruput_sdk::declare_mock_contract!();
 
 mod implementation;
 
-pub use implementation::Contract;
-pub use implementation::ContractClient;
+pub use implementation::*;

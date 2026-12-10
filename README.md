@@ -70,6 +70,7 @@ so both must pass.
 | [mint-lock](mint-lock/README.md) | Ported |
 | [timelock](timelock/README.md) | Ported |
 | [single_offer](single_offer/README.md) | Ported |
+| [liquidity_pool](liquidity_pool/README.md) | Ported |
 
 ## Read more
 

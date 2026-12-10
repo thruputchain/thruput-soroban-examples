@@ -965,8 +965,12 @@ version = "0.1.0"
 dependencies = [
  "liquidity-pool",
  "serde_json",
+ "thruput-erc20-controls-if",
+ "thruput-erc20-if",
+ "thruput-erc20-metadata-if",
  "thruput-json-rpc-client",
  "thruput-sdk",
+ "token",
  "tokio",
 ]
 
@@ -1701,6 +1705,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "thruput-erc20-controls-if"
+version = "0.1.84"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d35b71c6c863b8550f6e374b2d0831464770f1b5b12b6e8bff08f2ae52b4888f"
+dependencies = [
+ "heapless",
+ "thiserror 2.0.21",
+ "thruput-erc20-if",
+ "thruput-erc20-metadata-if",
+ "thruput-sdk",
+]
+
+[[package]]
+name = "thruput-erc20-if"
+version = "0.1.84"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c56d2cb025d08c6d3f0efa59e82506d767073eb0de9b2e3d506bbe93f4ecc5cf"
+dependencies = [
+ "thiserror 2.0.21",
+ "thruput-sdk",
+ "thruput-xdr 0.74.0",
+]
+
+[[package]]
+name = "thruput-erc20-metadata-if"
+version = "0.1.84"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "72bd37aa29694c94994086213ad5e1c2eed0db555bbb6be7b89d0d51d795f537"
+dependencies = [
+ "heapless",
+ "thiserror 2.0.21",
+ "thruput-sdk",
+ "thruput-xdr 0.74.0",
+]
+
+[[package]]
 name = "thruput-event"
 version = "0.67.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2091,6 +2131,16 @@ checksum = "abc840c238154d58f9e86b2792261edfde565a17696e1cda1a449de27979801a"
 dependencies = [
  "displaydoc",
  "zerovec",
+]
+
+[[package]]
+name = "token"
+version = "0.1.0"
+dependencies = [
+ "thruput-erc20-controls-if",
+ "thruput-erc20-if",
+ "thruput-erc20-metadata-if",
+ "thruput-sdk",
 ]
 
 [[package]]
