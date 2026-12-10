@@ -27,12 +27,12 @@ artifact. Expected: six native tests and six RV32 guest tests pass.
 | `swap_reserve_one_nonzero_other_zero` | The Soroban test: a token sent straight to an empty pool does not make a swap possible. |
 | `test_withdraw_needs_shares` | A caller can withdraw only their own shares. |
 | `test_one_pool_change_per_block` | Two swaps in one block are each valid alone, but only one lands. The next block prices against the new reserves. |
-| `test_overflowing_deposit` | A first deposit so large that the share math overflows fails, in the guest too. |
+| `test_large_amounts` | A first deposit whose `balance_a * balance_b` does not fit in an `i128` gets exact shares. A swap on that pool throws `Error::Overflow`. |
 
 ## Read
 
-1. [Contract](src/implementation.rs): the storage, the checked math, then
-   `deposit`, `swap`, and `withdraw`.
+1. [Contract](src/implementation.rs): the storage, then `deposit`, `swap`,
+   and `withdraw`, with checked math.
 2. [Checks](tests/common/mod.rs): the shared tests. [test.rs](tests/test.rs)
    runs them natively and [test_rv32.rs](tests/test_rv32.rs) runs them in the
    guest.
@@ -47,7 +47,8 @@ artifact. Expected: six native tests and six RV32 guest tests pass.
 | The depositor's authorization covers the pool's `transfer` calls | The caller gives the pool allowances, calls the method, and deletes what is left of the allowances, in one transaction | The pool is the token's caller, so it can move the caller's tokens only with an allowance. `deposit` and `swap` may spend less than the allowance, so the transaction deletes the rest. The tests' `deposit` and `submit_swap` helpers show this. |
 | `__constructor(token_a, token_b)` | `initialize(token_a, token_b)`. A second call throws `Error::AlreadyInitialized` | Deploy and initialize in one transaction (`thruput deploy --init initialize`). |
 | `get_rsrvs` | `get_reserves` | Soroban's short symbols allow at most 9 characters. Thruput method names have no such limit. |
-| `panic!` with a message | Typed errors, such as `Error::InAmountOverMax` and `Error::InsufficientShares` | A guest panic has no message, so a typed error keeps the tests meaningful. |
+| `panic!` with a message, and a panic on overflow | Typed errors, such as `Error::InAmountOverMax`, `Error::InsufficientShares`, and `Error::Overflow` | A guest panic has no message, so a typed error keeps the tests meaningful. |
+| `swap` with `out` equal to the whole reserve divides by zero | `Error::NotEnoughToBuy` | The pool cannot sell its whole reserve. |
 | The tests check `env.auths()` after each call | Each call is made by the address that Soroban's test checks | Thruput has no authorization tree. See the [auth port](../auth/README.md#how-authorization-differs). |
 | `contractmeta!` adds a description to the Wasm | Not ported | A Thruput contract spec has no free-form metadata. |
 
@@ -59,8 +60,8 @@ artifact. Expected: six native tests and six RV32 guest tests pass.
 | Soroban runs transactions one after another, so many swaps can use one pool in a ledger, each at the price that the one before left | One deposit, swap, or withdrawal per pool in each block | A constant-product price depends on every trade before it, so trades on one pool cannot merge. This port keeps the simple design. thruput-examples shows two ways to scale: [swap](https://github.com/thruputchain/thruput-examples/tree/main/contracts/swap) queues swaps in an `RCQ`, whose inserts do not conflict, and then runs them one after another in one transaction. [speedex](https://github.com/thruputchain/thruput-examples/tree/main/contracts/speedex) is a batch auction that prices all orders in a batch together. |
 | `deposit`, `swap`, and `withdraw` read the pool's token balances from the token contracts | The pool computes its balances from its reserves and the amounts that it moves | The pool knows every amount it moves, so it needs no call to the tokens. Tokens sent straight to the pool stay there, and the pool does not count them. In Soroban, the next deposit, swap, or withdrawal counts them. |
 | Shares in persistent entries, read, changed, and written | `Map<ContractAddress, Balance>`. A deposit credits shares lazily, and a withdrawal debits them with a checked decrease | The `Balance` pattern from the token port. A missing entry reads as zero. |
-| `num_integer::Roots::sqrt` | `i128::isqrt` | It is in Rust's `core`, so no dependency is needed. |
-| `*`, `/`, `+`, and `-` panic on overflow | `add`, `sub`, `mul`, and `div` helpers with `checked_*(..).unwrap()` | Release guest builds do not check overflow, so plain `*` wraps in the guest and native tests still panic. With plain `*`, `test_overflowing_deposit` passes natively, and in the guest the deposit mints a wrapped number of shares. |
+| `*`, `/`, `+`, and `-`, which panic on overflow | The SDK's `checked_mul_div_i128` for each `a * b / d`, `checked_*` with `.or_throw(Error::Overflow)` for the rest, and `U256` and `I256` for the first deposit's square root and the swap's invariant | Release guest builds do not check overflow, so plain `*` wraps in the guest while native tests still panic. `checked_mul_div_i128` uses a 256-bit intermediate, so a large product does not fail when the result fits, where Soroban's `i128` math panics. `test_large_amounts` shows both. |
+| `num_integer::Roots::sqrt` | `U256::integer_sqrt` | The product of two `i128` balances needs 256 bits. |
 
 On a network, the pool pays the storage deposits for its state and share
 balances, so deploy it with `thruput deploy --fund`. The tests use

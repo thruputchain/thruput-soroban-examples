@@ -63,7 +63,7 @@ fn test_one_pool_change_per_block_rv32() {
 
 #[test]
 #[ignore = "requires RV32 builds of both contracts — run via `make test`"]
-fn test_overflowing_deposit_rv32() {
+fn test_large_amounts_rv32() {
     let (env, pool, token) = setup();
-    common::refuses_deposit_that_overflows(&env, pool, token);
+    common::handles_large_amounts(&env, pool, token);
 }

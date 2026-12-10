@@ -20,6 +20,7 @@ pub enum Error {
     ReservesNotPositive = 9,
     InsufficientShares = 10,
     MinNotSatisfied = 11,
+    Overflow = 12,
 }
 
 /// The pool's two tokens. `a` is less than `b`.
@@ -48,23 +49,14 @@ pub struct LiquidityPool {
     shares: Map<ContractAddress, Balance>,
 }
 
-// Release guest builds do not check overflow, so the pool's math uses these.
-// An overflow, or a division by zero, panics, as Soroban's `*` and `/` do.
+// Release guest builds do not check overflow, so the pool's math uses checked
+// operations that throw `Error::Overflow`. `checked_mul_div_i128` computes
+// `a * b / d` with a 256-bit intermediate, so a large product does not
+// overflow when the result fits.
 
-fn add(a: i128, b: i128) -> i128 {
-    a.checked_add(b).unwrap()
-}
-
-fn sub(a: i128, b: i128) -> i128 {
-    a.checked_sub(b).unwrap()
-}
-
-fn mul(a: i128, b: i128) -> i128 {
-    a.checked_mul(b).unwrap()
-}
-
-fn div(a: i128, b: i128) -> i128 {
-    a.checked_div(b).unwrap()
+/// `a * b / d`, rounded toward zero.
+fn mul_div(a: i128, b: i128, d: i128) -> i128 {
+    checked_mul_div_i128(a, b, d).or_throw(Error::Overflow)
 }
 
 fn deposit_amounts(
@@ -78,12 +70,12 @@ fn deposit_amounts(
         return (desired_a, desired_b);
     }
 
-    let amount_b = div(mul(desired_a, pool.reserve_b), pool.reserve_a);
+    let amount_b = mul_div(desired_a, pool.reserve_b, pool.reserve_a);
     if amount_b <= desired_b {
         ensure(amount_b >= min_b, Error::AmountBLessThanMin);
         (desired_a, amount_b)
     } else {
-        let amount_a = div(mul(desired_b, pool.reserve_a), pool.reserve_b);
+        let amount_a = mul_div(desired_b, pool.reserve_a, pool.reserve_b);
         ensure(
             amount_a <= desired_a && amount_a >= min_a,
             Error::AmountAInvalid,
@@ -135,18 +127,30 @@ impl LiquidityPool {
         ERC20Client::new(&tokens.b).transfer_from(&to, &this, amount_b);
 
         // Calculate how many new shares to mint.
-        let (balance_a, balance_b) = (add(pool.reserve_a, amount_a), add(pool.reserve_b, amount_b));
+        let balance_a = pool
+            .reserve_a
+            .checked_add(amount_a)
+            .or_throw(Error::Overflow);
+        let balance_b = pool
+            .reserve_b
+            .checked_add(amount_b)
+            .or_throw(Error::Overflow);
         let new_total_shares = if pool.reserve_a > 0 && pool.reserve_b > 0 {
-            let shares_a = div(mul(balance_a, pool.total_shares), pool.reserve_a);
-            let shares_b = div(mul(balance_b, pool.total_shares), pool.reserve_b);
+            let shares_a = mul_div(balance_a, pool.total_shares, pool.reserve_a);
+            let shares_b = mul_div(balance_b, pool.total_shares, pool.reserve_b);
             shares_a.min(shares_b)
         } else {
-            mul(balance_a, balance_b).isqrt()
+            // The product of two `u128` values fits in a `U256`, and its
+            // square root fits in an `i128`.
+            let product =
+                U256::from(balance_a.cast_unsigned()) * U256::from(balance_b.cast_unsigned());
+            let root = u128::try_from(product.integer_sqrt()).or_throw(Error::Overflow);
+            root.cast_signed()
         };
 
         self.shares
             .at_mut(&to)
-            .lazy_increase(sub(new_total_shares, pool.total_shares));
+            .lazy_increase(new_total_shares - pool.total_shares);
         self.write_pool(balance_a, balance_b, new_total_shares);
     }
 
@@ -164,12 +168,16 @@ impl LiquidityPool {
         } else {
             (pool.reserve_a, pool.reserve_b)
         };
-        ensure(reserve_buy >= out, Error::NotEnoughToBuy);
+        // The pool cannot sell its whole reserve.
+        ensure(reserve_buy > out, Error::NotEnoughToBuy);
 
         // Calculate how much the caller must sell to buy `out`.
-        let n = mul(mul(reserve_sell, out), 1000);
-        let d = mul(sub(reserve_buy, out), 997);
-        let sell_amount = add(div(n, d), 1);
+        let n = reserve_sell.checked_mul(1000).or_throw(Error::Overflow);
+        let d = reserve_buy
+            .checked_sub(out)
+            .and_then(|left| left.checked_mul(997))
+            .or_throw(Error::Overflow);
+        let sell_amount = mul_div(n, out, d).checked_add(1).or_throw(Error::Overflow);
         ensure(sell_amount <= in_max, Error::InAmountOverMax);
 
         let (sell_token, buy_token) = if buy_a {
@@ -180,38 +188,50 @@ impl LiquidityPool {
         ERC20Client::new(&sell_token).transfer_from(&to, &get_current_address(), sell_amount);
 
         let (balance_a, balance_b) = if buy_a {
-            (pool.reserve_a, add(pool.reserve_b, sell_amount))
+            (
+                pool.reserve_a,
+                pool.reserve_b
+                    .checked_add(sell_amount)
+                    .or_throw(Error::Overflow),
+            )
         } else {
-            (add(pool.reserve_a, sell_amount), pool.reserve_b)
+            (
+                pool.reserve_a
+                    .checked_add(sell_amount)
+                    .or_throw(Error::Overflow),
+                pool.reserve_b,
+            )
         };
 
         // The residue is the part of the amount sold that the invariant
         // counts after the fee, scaled by 1000 to avoid fractions.
-        let residue_numerator = 997;
-        let residue_denominator = 1000;
+        // The factors are computed as `I256`, so their products cannot
+        // overflow.
+        let residue_numerator = I256::from(997);
+        let residue_denominator = I256::from(1000);
         let new_invariant_factor = |balance: i128, reserve: i128, out: i128| {
-            let delta = sub(sub(balance, reserve), out);
-            let adj_delta = if delta > 0 {
-                mul(residue_numerator, delta)
+            let delta = I256::from(balance) - I256::from(reserve) - I256::from(out);
+            let adj_delta = if delta > I256::ZERO {
+                residue_numerator * delta
             } else {
-                mul(residue_denominator, delta)
+                residue_denominator * delta
             };
-            add(mul(residue_denominator, reserve), adj_delta)
+            residue_denominator * I256::from(reserve) + adj_delta
         };
 
         let (out_a, out_b) = if buy_a { (out, 0) } else { (0, out) };
         let new_inv_a = new_invariant_factor(balance_a, pool.reserve_a, out_a);
         let new_inv_b = new_invariant_factor(balance_b, pool.reserve_b, out_b);
-        let old_inv_a = mul(residue_denominator, pool.reserve_a);
-        let old_inv_b = mul(residue_denominator, pool.reserve_b);
+        let old_inv_a = residue_denominator * I256::from(pool.reserve_a);
+        let old_inv_b = residue_denominator * I256::from(pool.reserve_b);
         ensure(
-            mul(new_inv_a, new_inv_b) >= mul(old_inv_a, old_inv_b),
+            new_inv_a * new_inv_b >= old_inv_a * old_inv_b,
             Error::InvariantDoesNotHold,
         );
 
         ERC20Client::new(&buy_token).transfer(&to, out);
 
-        let (new_reserve_a, new_reserve_b) = (sub(balance_a, out_a), sub(balance_b, out_b));
+        let (new_reserve_a, new_reserve_b) = (balance_a - out_a, balance_b - out_b);
         ensure(
             new_reserve_a > 0 && new_reserve_b > 0,
             Error::ReservesNotPositive,
@@ -232,16 +252,16 @@ impl LiquidityPool {
             .or_throw(Error::InsufficientShares);
 
         // Calculate the amounts to withdraw.
-        let out_a = div(mul(pool.reserve_a, share_amount), pool.total_shares);
-        let out_b = div(mul(pool.reserve_b, share_amount), pool.total_shares);
+        let out_a = mul_div(pool.reserve_a, share_amount, pool.total_shares);
+        let out_b = mul_div(pool.reserve_b, share_amount, pool.total_shares);
         ensure(out_a >= min_a && out_b >= min_b, Error::MinNotSatisfied);
 
         ERC20Client::new(&tokens.a).transfer(&to, out_a);
         ERC20Client::new(&tokens.b).transfer(&to, out_b);
         self.write_pool(
-            sub(pool.reserve_a, out_a),
-            sub(pool.reserve_b, out_b),
-            sub(pool.total_shares, share_amount),
+            pool.reserve_a - out_a,
+            pool.reserve_b - out_b,
+            pool.total_shares - share_amount,
         );
 
         (out_a, out_b)

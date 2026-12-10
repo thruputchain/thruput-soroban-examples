@@ -40,7 +40,7 @@ fn test_one_pool_change_per_block() {
 }
 
 #[test]
-fn test_overflowing_deposit() {
+fn test_large_amounts() {
     let (env, pool, token) = setup();
-    common::refuses_deposit_that_overflows(&env, pool, token);
+    common::handles_large_amounts(&env, pool, token);
 }

@@ -309,18 +309,25 @@ pub fn one_pool_change_per_block(
     assert_eq!(reserves(env, contracts), (395, 102));
 }
 
-/// The share math overflows `i128` for a large first deposit. The guest does
-/// not check overflow by default, so the pool checks it and the deposit
-/// fails, in the guest too, rather than minting a wrapped number of shares.
-pub fn refuses_deposit_that_overflows(
+/// Large amounts: the first deposit's `balance_a * balance_b` does not fit
+/// in an `i128`, but the pool computes its square root in 256 bits, so the
+/// deposit succeeds with exact shares. A swap on this pool needs
+/// `reserve * 1000`, which does not fit, so it throws `Error::Overflow`. The
+/// guest does not check overflow by default, so with plain `*` the guest
+/// would mint a wrapped number of shares instead.
+pub fn handles_large_amounts(
     env: &TestEnvironmentHandle,
     pool_hash: SHA256Hash,
     token_hash: SHA256Hash,
 ) {
-    let large = 1 << 70;
+    let large = 1 << 120;
     let contracts = setup(env, pool_hash, token_hash, large);
 
-    deposit(env, contracts, "user1", (large, large), (large, large)).assert_fault();
-    assert_eq!(shares(env, contracts, "user1"), 0);
-    assert_eq!(balances(env, contracts, contracts.pool), (0, 0));
+    deposit(env, contracts, "user1", (large, large), (large, large)).assert_success();
+    assert_eq!(shares(env, contracts, "user1"), large);
+    assert_eq!(reserves(env, contracts), (large, large));
+
+    let result = swap(env, contracts, "user2", false, 1, large);
+    assert_eq!(result.assert_abort_as::<Error>(), Error::Overflow);
+    assert_eq!(reserves(env, contracts), (large, large));
 }
