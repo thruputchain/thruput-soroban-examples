@@ -9,7 +9,7 @@ router, and the router calls the token to move the vault's funds.
 
 Source: [soroban-examples/deep_contract_auth](https://github.com/stellar/soroban-examples/tree/main/deep_contract_auth)
 
-The example has three standalone projects:
+The example is one Cargo workspace with a member crate for each contract:
 
 | Folder | Package | Contents |
 | --- | --- | --- |
@@ -35,15 +35,17 @@ it.
 
 ## Test and build
 
+From this folder:
+
 ```sh
-make -C contract_c test
-make -C contract_b test
-make -C contract_a test
+make test
 ```
 
-`make build` in contract B builds C first, and in contract A builds C and B
-first, because the guest tests load their artifacts. Expected: every test
-passes natively and in the guest.
+`make build` builds the three contracts with `thruput build -p`. All three
+artifacts go to the shared `target/thruput/`, where each member's guest tests
+load them. `make test` then runs `cargo test --workspace` and
+`thruput test --workspace`. Expected: every test passes natively and in the
+guest.
 
 | Project | Test | What it checks |
 | --- | --- | --- |
@@ -74,7 +76,7 @@ passes natively and in the guest.
 | B's `authorizer.require_auth()` | `ensure(get_caller() == *authorizer, Error::NotAuthorized)` | A called B directly, so the caller check is enough. This matches Soroban's rule that a contract authorizes its direct calls. |
 | C's `authorizer.require_auth()` | `auth.consume()`, then `ensure(minter == *authorizer, Error::NotAuthorized)` | C must check the minter. Any contract can mint a token with this payload, so a token alone proves nothing. Without the check, `test_another_minters_token` fails. |
 | The authorization lasts for one invocation | The token is valid through the current block and can be consumed once | `mint_auth_token` takes an expiry block height. |
-| Modules in one crate, and one test | Three projects, each with its own tests | The repository's layout for examples with several contracts. |
+| Three contracts as modules in one crate, and one test | One Cargo workspace with a crate for each contract, each with its own tests | A Thruput contract is a package: `thruput build` makes one artifact for each package, and a native test registers a whole package. Soroban's single crate builds one Wasm with all three contracts' functions. The workspace shares one toolchain, build configuration, lockfile, and `target`. |
 
 ### Notes
 

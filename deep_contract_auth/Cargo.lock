@@ -151,15 +151,23 @@ dependencies = [
 name = "contract-b"
 version = "0.1.0"
 dependencies = [
+ "contract-b",
  "contract-c",
+ "serde_json",
+ "thruput-json-rpc-client",
  "thruput-sdk",
+ "tokio",
 ]
 
 [[package]]
 name = "contract-c"
 version = "0.1.0"
 dependencies = [
+ "contract-c",
+ "serde_json",
+ "thruput-json-rpc-client",
  "thruput-sdk",
+ "tokio",
 ]
 
 [[package]]
