@@ -14,9 +14,9 @@ network = "local"
 
 [profile.local.contracts]
 # deployer-test-contract = "11111111111111111111111111111111"
+# deployer = "11111111111111111111111111111111"
 
 # [profile.local.wallets.alice]
-# address = "11111111111111111111111111111111"
 # owner_public_key = "11111111111111111111111111111111"
 
 # Genesis parameter overrides read when the local profile is selected.
@@ -32,7 +32,7 @@ network = "futurenet"
 
 [profile.futurenet.contracts]
 # deployer-test-contract = "11111111111111111111111111111111"
+# deployer = "11111111111111111111111111111111"
 
 # [profile.futurenet.wallets.alice]
-# address = "11111111111111111111111111111111"
 # owner_public_key = "11111111111111111111111111111111"

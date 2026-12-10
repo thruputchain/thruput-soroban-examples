@@ -6,7 +6,7 @@ value, in one transaction. Only the deployer's admin can deploy.
 
 Source: [soroban-examples/deployer](https://github.com/stellar/soroban-examples/tree/main/deployer)
 
-The example has two standalone projects:
+The example is one Cargo workspace with a member crate for each contract:
 
 | Folder | Package | Contents |
 | --- | --- | --- |
@@ -15,13 +15,16 @@ The example has two standalone projects:
 
 ## Test and build
 
+From this folder:
+
 ```sh
-make -C contract test
-make -C deployer test
+make test
 ```
 
-`make -C deployer build` builds the contract first, because the deployer's
-guest tests load its artifact.
+`make build` builds both contracts with `thruput build -p`. Both artifacts go
+to the shared `target/thruput/`, where the deployer's guest tests load the
+contract's. `make test` then runs `cargo test --workspace` and
+`thruput test --workspace`.
 
 Expected:
 
@@ -51,7 +54,7 @@ Expected:
 | `__constructor(env, value)` in the deployed contract | `initialize(value)`, with `Error::AlreadyInitialized` | As for the deployer. |
 | `upload_contract_wasm` in the test, `stellar contract upload` on a network | `setup_create_contract` in the test | On a network, a Thruput node stores code only when a transaction deploys it, so deploy the contract once before the factory deploys it by hash. Storing code without deploying it is planned. |
 | The test checks `env.auths()`: the admin authorized `deploy` with its arguments | `test_not_admin` checks that another caller is refused | Thruput has no authorization tree to inspect. |
-| `contractimport!` of the contract's Wasm in the test | A path dependency on the contract's crate | As in [cross_contract](../cross_contract/README.md). The deployer uses `ContractClient` to call `initialize`. |
+| `contractimport!` of the contract's Wasm in the test, and two standalone crates | One Cargo workspace. The deployer depends on the contract's crate | As in [cross_contract](../cross_contract/README.md). The deployer uses `ContractClient` to call `initialize`. The workspace shares one toolchain, build configuration, lockfile, and `target`. |
 
 On a network, the new contract pays the storage deposit for the value that
 `initialize` writes, so its address needs native tokens first. The tests use
