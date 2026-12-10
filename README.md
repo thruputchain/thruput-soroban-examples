@@ -69,6 +69,7 @@ so both must pass.
 | [token](token/README.md) | Ported |
 | [mint-lock](mint-lock/README.md) | Ported |
 | [timelock](timelock/README.md) | Ported |
+| [single_offer](single_offer/README.md) | Ported |
 
 ## Read more
 
