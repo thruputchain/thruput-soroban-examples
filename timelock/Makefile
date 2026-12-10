@@ -7,6 +7,7 @@ test: build
 	thruput test
 
 build:
+	$(MAKE) -C ../token build
 	thruput build
 	@ls -l target/thruput/*.rv32a
 
