@@ -1,0 +1,14 @@
+# One Cargo workspace for the example's contracts. The RV32 build settings
+# (`.cargo/`), the toolchain, and `thruput.toml` live here, at the root.
+[workspace]
+resolver = "3"
+members = [
+    "contract_a",
+    "contract_b",
+]
+
+# Pinned once for every member.
+[workspace.dependencies]
+thruput-sdk = { version = "=0.67.1" }
+contract-a = { path = "contract_a" }
+contract-b = { path = "contract_b" }

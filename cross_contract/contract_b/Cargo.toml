@@ -38,17 +38,17 @@ thruput-integration-test = ["dep:thruput-json-rpc-client", "dep:tokio", "dep:ser
 
 [dependencies]
 # Contract A's crate gives this contract its generated client, `ContractAClient`.
-contract-a = { path = "../contract_a" }
+contract-a = { workspace = true }
 
 # `thruput-sdk` is declared per target because it needs `std` on the host and forbids
 # it on the guest. Cargo resolves features per platform, so host `cargo build`
 # / `cargo check` (and rust-analyzer) see a buildable crate without `dev`
 # being a default feature, and the rv32 build stays `no_std`.
 [target.'cfg(target_arch = "riscv32")'.dependencies]
-thruput-sdk = { version = "=0.67.1" }
+thruput-sdk = { workspace = true }
 
 [target.'cfg(not(target_arch = "riscv32"))'.dependencies]
-thruput-sdk = { version = "=0.67.1", features = ["std"] }
+thruput-sdk = { workspace = true, features = ["std"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"], optional = true }
 serde_json = { version = "1", optional = true }
 
