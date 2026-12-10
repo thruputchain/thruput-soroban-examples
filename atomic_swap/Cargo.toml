@@ -33,15 +33,22 @@ bench = false
 # - `thruput-integration-test`: `thruput test --integration` enables it.
 [features]
 entrypoints = []
-dev = ["thruput-sdk/dev"]
+dev = ["thruput-sdk/dev", "thruput-erc20-if/dev", "thruput-signed-op/dev"]
 thruput-integration-test = ["dep:thruput-json-rpc-client", "dep:tokio", "dep:serde_json"]
 
 # `thruput-sdk` is declared per target because it needs `std` on the host and forbids
 # it on the guest. Cargo resolves features per platform, so host `cargo build`
 # / `cargo check` (and rust-analyzer) see a buildable crate without `dev`
 # being a default feature, and the rv32 build stays `no_std`.
+# The standard token interface, and signed-operation verification. Pin them
+# exactly and update them with the SDK.
+[dependencies]
+thruput-erc20-if = { version = "=0.1.84" }
+thruput-signed-op = { version = "=0.1.84" }
+
+# `thruput-signed-op` needs the SDK's `alloc` feature on the guest.
 [target.'cfg(target_arch = "riscv32")'.dependencies]
-thruput-sdk = { version = "=0.67.1" }
+thruput-sdk = { version = "=0.67.1", features = ["alloc"] }
 
 [target.'cfg(not(target_arch = "riscv32"))'.dependencies]
 thruput-sdk = { version = "=0.67.1", features = ["std"] }
@@ -57,3 +64,11 @@ optional = true
 # keeping the library itself no_std for guest builds.
 [dev-dependencies]
 atomic-swap = { path = ".", features = ["dev"] }
+# The tokens that the tests swap, and their admin and metadata interfaces.
+token = { path = "../token", features = ["dev"] }
+thruput-erc20-controls-if = { version = "=0.1.84", features = ["dev"] }
+thruput-erc20-metadata-if = { version = "=0.1.84" }
+# The off-chain signer's half: the bytes an order's signature covers, and a
+# key to sign them with.
+thruput-domain-separator = { version = "=0.67.1", features = ["std"] }
+ed25519-dalek = "3"

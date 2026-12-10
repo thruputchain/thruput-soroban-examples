@@ -14,9 +14,9 @@ fn integration_tests_run_with_thruput() {}
 
 #[cfg(feature = "thruput-integration-test")]
 mod live {
-    use thruput_json_rpc_client::{HttpClientBuilder, native::NativeClient};
-    use thruput_json_rpc_client::types::{requests::EmptyRequest, responses::DecodedResponse};
     use std::{env, path::Path};
+    use thruput_json_rpc_client::types::{requests::EmptyRequest, responses::DecodedResponse};
+    use thruput_json_rpc_client::{HttpClientBuilder, native::NativeClient};
 
     // Ordinary Cargo leaves this ignored. `thruput test --integration`
     // activates it through the scaffold's build script.
@@ -44,13 +44,16 @@ mod live {
         assert_eq!(profile, "integration");
         assert_eq!(default_key, "integration");
 
-        let client = NativeClient::new(HttpClientBuilder::default()
-            .build(&rpc_url)
-            .expect("RPC URL should be valid"));
+        let client = NativeClient::new(
+            HttpClientBuilder::default()
+                .build(&rpc_url)
+                .expect("RPC URL should be valid"),
+        );
         let DecodedResponse::Known(tip) = client
             .get_chain_tip(EmptyRequest {})
             .await
-            .expect("ephemeral node should answer getChainTip") else {
+            .expect("ephemeral node should answer getChainTip")
+        else {
             panic!("ephemeral node returned an unsupported chain tip");
         };
         assert!(
