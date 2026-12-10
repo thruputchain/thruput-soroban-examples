@@ -8,7 +8,7 @@ use token::TokenError;
 static NONCE: SHA256Hash = sha256_static!("TOKEN_NONCE");
 
 /// The block through which test approvals stay spendable, like the Soroban
-/// test's `expiration_ledger` of 200.
+/// test's `live_until_ledger` of 200.
 const EXPIRY: i64 = 200;
 
 fn user(name: &str) -> ContractAddress {
@@ -110,7 +110,7 @@ fn mint(
     })
 }
 
-/// Soroban's `approve(from, spender, amount, expiration_ledger)`: an absolute,
+/// Soroban's `approve(from, spender, amount, live_until_ledger)`: an absolute,
 /// expiring allowance. On Thruput, `reset_allowance` sets it to zero with an
 /// expiry, then `adjust_allowance` adds the amount, in one transaction. An
 /// approval of zero is `delete_allowance`, which also frees the storage.
