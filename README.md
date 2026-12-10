@@ -74,6 +74,7 @@ so both must pass.
 | [deep_contract_auth](deep_contract_auth/README.md) | Ported |
 | [merkle_distribution](merkle_distribution/README.md) | Ported |
 | [atomic_swap](atomic_swap/README.md) | Ported |
+| [atomic_multiswap](atomic_multiswap/README.md) | Ported |
 
 ## Read more
 

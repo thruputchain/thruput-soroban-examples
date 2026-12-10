@@ -7,6 +7,8 @@ test: build
 	thruput test
 
 build:
+	$(MAKE) -C ../token build
+	$(MAKE) -C ../atomic_swap build
 	thruput build
 	@ls -l target/thruput/*.rv32a
 
