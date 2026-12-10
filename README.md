@@ -72,6 +72,7 @@ so both must pass.
 | [single_offer](single_offer/README.md) | Ported |
 | [liquidity_pool](liquidity_pool/README.md) | Ported |
 | [deep_contract_auth](deep_contract_auth/README.md) | Ported |
+| [merkle_distribution](merkle_distribution/README.md) | Ported |
 
 ## Read more
 
