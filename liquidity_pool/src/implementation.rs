@@ -49,16 +49,6 @@ pub struct LiquidityPool {
     shares: Map<ContractAddress, Balance>,
 }
 
-// Release guest builds do not check overflow, so the pool's math uses checked
-// operations that throw `Error::Overflow`. `checked_mul_div_i128` computes
-// `a * b / d` with a 256-bit intermediate, so a large product does not
-// overflow when the result fits.
-
-/// `a * b / d`, rounded toward zero.
-fn mul_div(a: i128, b: i128, d: i128) -> i128 {
-    checked_mul_div_i128(a, b, d).or_throw(Error::Overflow)
-}
-
 fn deposit_amounts(
     desired_a: i128,
     min_a: i128,
@@ -70,12 +60,18 @@ fn deposit_amounts(
         return (desired_a, desired_b);
     }
 
-    let amount_b = mul_div(desired_a, pool.reserve_b, pool.reserve_a);
+    // Release guest builds do not check overflow, so the pool's math uses
+    // checked operations that throw `Error::Overflow`. The SDK's
+    // `checked_mul_div_i128` computes `a * b / d` with a 256-bit
+    // intermediate, so a large product does not fail when the result fits.
+    let amount_b =
+        checked_mul_div_i128(desired_a, pool.reserve_b, pool.reserve_a).or_throw(Error::Overflow);
     if amount_b <= desired_b {
         ensure(amount_b >= min_b, Error::AmountBLessThanMin);
         (desired_a, amount_b)
     } else {
-        let amount_a = mul_div(desired_b, pool.reserve_a, pool.reserve_b);
+        let amount_a = checked_mul_div_i128(desired_b, pool.reserve_a, pool.reserve_b)
+            .or_throw(Error::Overflow);
         ensure(
             amount_a <= desired_a && amount_a >= min_a,
             Error::AmountAInvalid,
@@ -136,8 +132,10 @@ impl LiquidityPool {
             .checked_add(amount_b)
             .or_throw(Error::Overflow);
         let new_total_shares = if pool.reserve_a > 0 && pool.reserve_b > 0 {
-            let shares_a = mul_div(balance_a, pool.total_shares, pool.reserve_a);
-            let shares_b = mul_div(balance_b, pool.total_shares, pool.reserve_b);
+            let shares_a = checked_mul_div_i128(balance_a, pool.total_shares, pool.reserve_a)
+                .or_throw(Error::Overflow);
+            let shares_b = checked_mul_div_i128(balance_b, pool.total_shares, pool.reserve_b)
+                .or_throw(Error::Overflow);
             shares_a.min(shares_b)
         } else {
             // The product of two `u128` values fits in a `U256`, and its
@@ -177,7 +175,9 @@ impl LiquidityPool {
             .checked_sub(out)
             .and_then(|left| left.checked_mul(997))
             .or_throw(Error::Overflow);
-        let sell_amount = mul_div(n, out, d).checked_add(1).or_throw(Error::Overflow);
+        let sell_amount = checked_mul_div_i128(n, out, d)
+            .and_then(|amount| amount.checked_add(1))
+            .or_throw(Error::Overflow);
         ensure(sell_amount <= in_max, Error::InAmountOverMax);
 
         let (sell_token, buy_token) = if buy_a {
@@ -252,8 +252,10 @@ impl LiquidityPool {
             .or_throw(Error::InsufficientShares);
 
         // Calculate the amounts to withdraw.
-        let out_a = mul_div(pool.reserve_a, share_amount, pool.total_shares);
-        let out_b = mul_div(pool.reserve_b, share_amount, pool.total_shares);
+        let out_a = checked_mul_div_i128(pool.reserve_a, share_amount, pool.total_shares)
+            .or_throw(Error::Overflow);
+        let out_b = checked_mul_div_i128(pool.reserve_b, share_amount, pool.total_shares)
+            .or_throw(Error::Overflow);
         ensure(out_a >= min_a && out_b >= min_b, Error::MinNotSatisfied);
 
         ERC20Client::new(&tokens.a).transfer(&to, out_a);
