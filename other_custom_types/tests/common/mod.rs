@@ -105,6 +105,29 @@ pub fn round_trips_every_type(env: &TestEnvironmentHandle, contract_hash: &SHA25
             assert_eq!(client.string(String::from("any text")), "any text");
             let tuple_strukt = TupleStruct(test_struct(), SimpleEnum::First);
             assert_eq!(client.tuple_strukt(tuple_strukt.clone()), tuple_strukt);
+            let complex_struct = ComplexStruct {
+                admin: asset,
+                a64: u64::MAX,
+                assets_vec: vec![
+                    ComplexEnum2::Stellar(asset),
+                    ComplexEnum2::Other(symbol("other")),
+                ],
+                base_asset: ComplexEnum2::Other(symbol("base")),
+                a32: 1,
+                b32: 2,
+                c32: 3,
+                complex_enum3: ComplexEnum3::Some(asset, -5),
+            };
+            assert_eq!(
+                client.complex_struct(complex_struct.clone()),
+                complex_struct
+            );
+            let empty = ComplexStruct {
+                assets_vec: vec![],
+                complex_enum3: ComplexEnum3::None,
+                ..complex_struct
+            };
+            assert_eq!(client.complex_struct(empty.clone()), empty);
         })
     })
     .assert_success();

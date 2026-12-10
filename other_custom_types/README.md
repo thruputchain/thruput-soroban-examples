@@ -47,6 +47,8 @@ Expected: five native tests and five RV32 guest tests pass.
 | `Address` | `ContractAddress` | |
 | `Val` | Not ported | Thruput has no value of any type. The `val` method is left out. |
 | `#[contracttype]` struct, tuple struct, and enums | `#[contract_type]` | Each enum variant needs an explicit discriminant, so `SimpleEnum` numbers its variants and `ComplexEnum` numbers its cases. |
+| `ComplexEnum3::Some((Address, i128))`, a variant that holds a tuple | `ComplexEnum3::Some(ContractAddress, i128)`, a variant with two fields | A tuple can be a method argument or result, but not a `#[contract_type]` field or variant: the SDK does not implement `MintableType` for tuples. Two fields hold the same data. |
+| `ComplexStruct`, with a `Vec<ComplexEnum2>` field | The same, with `alloc::vec::Vec` | |
 
 ## Other differences from the Soroban version
 

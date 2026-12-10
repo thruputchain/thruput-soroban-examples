@@ -45,6 +45,33 @@ pub enum ComplexEnum {
     Void = 4,
 }
 
+#[contract_type]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ComplexEnum2 {
+    Stellar(ContractAddress) = 0,
+    Other(Symbol) = 1,
+}
+
+#[contract_type]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ComplexEnum3 {
+    Some(ContractAddress, i128) = 0,
+    None = 1,
+}
+
+#[contract_type]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ComplexStruct {
+    pub admin: ContractAddress,
+    pub a64: u64,
+    pub assets_vec: Vec<ComplexEnum2>,
+    pub base_asset: ComplexEnum2,
+    pub a32: u32,
+    pub b32: u32,
+    pub c32: u32,
+    pub complex_enum3: ComplexEnum3,
+}
+
 #[contract_exception]
 pub enum Error {
     /// Please provide an odd number
@@ -200,5 +227,9 @@ impl CustomTypesContract {
 
     pub fn tuple_strukt(tuple_strukt: TupleStruct) -> TupleStruct {
         tuple_strukt
+    }
+
+    pub fn complex_struct(config: ComplexStruct) -> ComplexStruct {
+        config
     }
 }
