@@ -32,3 +32,9 @@ fn test_price_update_applies_next_block() {
     let (env, offer, token) = setup();
     common::price_update_applies_from_the_next_block(&env, offer, token);
 }
+
+#[test]
+fn test_trade_overflow() {
+    let (env, offer, token) = setup();
+    common::refuses_trade_that_overflows(&env, offer, token);
+}

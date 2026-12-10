@@ -52,3 +52,10 @@ fn test_price_update_applies_next_block_rv32() {
     let (env, offer, token) = setup();
     common::price_update_applies_from_the_next_block(&env, offer, token);
 }
+
+#[test]
+#[ignore = "requires RV32 builds of both contracts — run via `make test`"]
+fn test_trade_overflow_rv32() {
+    let (env, offer, token) = setup();
+    common::refuses_trade_that_overflows(&env, offer, token);
+}

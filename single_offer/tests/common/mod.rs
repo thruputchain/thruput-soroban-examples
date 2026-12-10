@@ -320,3 +320,19 @@ pub fn price_update_applies_from_the_next_block(
     trade(env, contracts, "buyer", 20, 20).assert_success();
     assert_eq!(balances(env, contracts, user("buyer")), (30, 960));
 }
+
+/// A trade whose sell amount does not fit in an `i128` throws
+/// `Error::Overflow`. Release guest builds do not check overflow, so with
+/// plain `*` the guest would compute a wrapped amount instead.
+pub fn refuses_trade_that_overflows(
+    env: &TestEnvironmentHandle,
+    offer_hash: SHA256Hash,
+    token_hash: SHA256Hash,
+) {
+    // The price is 2 sell tokens for 1 buy token.
+    let contracts = setup(env, offer_hash, token_hash, 2, 1);
+
+    let result = trade(env, contracts, "buyer", i128::MAX, 0);
+    assert_eq!(result.assert_abort_as::<Error>(), Error::Overflow);
+    assert_eq!(balances(env, contracts, user("buyer")), (0, 1000));
+}

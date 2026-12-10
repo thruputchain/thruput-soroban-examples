@@ -21,6 +21,7 @@ pub enum Error {
     ZeroPrice = 2,
     PriceTooLow = 3,
     NotSeller = 4,
+    Overflow = 5,
 }
 
 /// An offer. If a seller wants to sell 1000 XLM for 100 USDC, `sell_price`
@@ -88,13 +89,17 @@ impl SingleOffer {
         let buyer = get_caller();
         let offer = self.offer.get();
 
-        // Compute the amount of the sell token that the buyer gets. Release
-        // guest builds do not check overflow, so `checked_mul` and `unwrap`
-        // panic on overflow, as Soroban does.
-        let sell_token_amount = buy_token_amount
-            .checked_mul(i128::from(offer.sell_price))
-            .unwrap()
-            / i128::from(offer.buy_price);
+        // Compute the amount of the sell token that the buyer gets, rounded
+        // down. Release guest builds do not check overflow, so the SDK's
+        // checked `a * b / d` throws instead of wrapping. Its 256-bit
+        // intermediate also lets a large product through when the result
+        // fits.
+        let sell_token_amount = checked_mul_div_i128(
+            buy_token_amount,
+            i128::from(offer.sell_price),
+            i128::from(offer.buy_price),
+        )
+        .or_throw(Error::Overflow);
         ensure(
             sell_token_amount >= min_sell_token_amount,
             Error::PriceTooLow,
