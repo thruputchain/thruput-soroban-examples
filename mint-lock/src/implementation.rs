@@ -60,7 +60,7 @@ impl Minter {
         self.config
             .try_get()
             .none_if_missing()
-            .unwrap_or_else(|| throw(Error::NotAuthorizedMinter))
+            .or_throw(Error::NotAuthorizedMinter)
     }
 
     /// The amount of `config.limit` used in `epoch`. Zero if the stored usage
