@@ -102,7 +102,7 @@ impl ClaimableBalanceContract {
             .balance
             .try_get()
             .none_if_missing()
-            .unwrap_or_else(|| throw(Error::NothingToClaim));
+            .or_throw(Error::NothingToClaim);
 
         ensure(
             check_time_bound(&balance.time_bound),
