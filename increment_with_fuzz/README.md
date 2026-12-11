@@ -65,7 +65,8 @@ this deliberate bug.
 2. [Checks](tests/common/mod.rs): `counts_up_in_any_block_plan` is the
    property. [test.rs](tests/test.rs) and [test_rv32.rs](tests/test_rv32.rs)
    run it with `proptest`.
-3. [Fuzz target](fuzz/fuzz_targets/fuzz_target_1.rs).
+3. [Fuzz target](fuzz/fuzz_targets/fuzz_target_1.rs): it includes the
+   shared checks and runs the same property.
 
 ## Differences from the Soroban version
 
