@@ -34,9 +34,9 @@ pub struct AccountContract {
 }
 
 impl AccountContract {
-    /// The weight that this transaction's signers claimed, which is how many
-    /// of them signed. The node admitted the transaction only if the
-    /// signatures reach this weight.
+    /// The weight that this transaction claimed. The node admitted the
+    /// transaction only if the signatures reach this weight, so at least
+    /// this many signers signed.
     ///
     /// Only the root invocation carries the account's own signatures. A call
     /// from another contract is refused.
@@ -72,8 +72,8 @@ impl AccountContract {
 
 #[contract(throws = Error)]
 impl AccountContract {
-    /// Registers `signers` as the account's keys: 1 to 21 Ed25519 or
-    /// ML-DSA-65 keys. Each has weight 1, and one signature is enough to
+    /// Registers `signers` as the account's keys: 1 to 21 different Ed25519
+    /// or ML-DSA-65 keys. Each has weight 1, and one signature is enough to
     /// submit a transaction. Deploy and initialize in one transaction.
     pub fn initialize(&mut self, signers: Vec<PublicKey>) {
         ensure(
@@ -84,6 +84,10 @@ impl AccountContract {
             !signers.is_empty() && signers.len() <= MAX_SIGNERS,
             Error::InvalidSigners,
         );
+        // A key in two slots would count as two signers, so its holder
+        // alone could pass for more than one.
+        let distinct = (1..signers.len()).all(|i| !signers[..i].contains(&signers[i]));
+        ensure(distinct, Error::InvalidSigners);
         self.signers.set_exclusive(&(signers.len() as u32));
 
         for (slot, signer) in (0..).zip(signers) {

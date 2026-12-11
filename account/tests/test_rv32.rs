@@ -33,6 +33,13 @@ fn test_admission_rv32() {
 
 #[test]
 #[ignore = "requires RV32 builds of both contracts — run via `make test`"]
+fn test_invalid_signers_rv32() {
+    let (env, account, _) = setup();
+    common::refuses_invalid_signers(&env, account);
+}
+
+#[test]
+#[ignore = "requires RV32 builds of both contracts — run via `make test`"]
 fn test_calls_from_another_address_rv32() {
     let (env, account, token) = setup();
     common::refuses_calls_from_another_address(&env, account, token);

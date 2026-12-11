@@ -19,6 +19,12 @@ fn test_admission() {
 }
 
 #[test]
+fn test_invalid_signers() {
+    let (env, account, _) = setup();
+    common::refuses_invalid_signers(&env, account);
+}
+
+#[test]
 fn test_calls_from_another_address() {
     let (env, account, token) = setup();
     common::refuses_calls_from_another_address(&env, account, token);

@@ -183,3 +183,19 @@ pub fn refuses_calls_from_another_address(
     });
     assert_eq!(result.assert_abort_as::<Error>(), Error::AlreadyInitialized);
 }
+
+/// The signers must be different keys, and there must be 1 to 21 of them.
+pub fn refuses_invalid_signers(env: &TestEnvironmentHandle, account_hash: SHA256Hash) {
+    let initialize = |signers: Vec<PublicKey>| {
+        act(env, "deployer", move || {
+            let account = deploy_contract(&ACCOUNT_NONCE, &account_hash);
+            AccountContractClient::new(&account).initialize(signers);
+        })
+    };
+
+    let result = initialize(vec![public_key(&KEY_1), public_key(&KEY_1)]);
+    assert_eq!(result.assert_abort_as::<Error>(), Error::InvalidSigners);
+    let result = initialize(vec![]);
+    assert_eq!(result.assert_abort_as::<Error>(), Error::InvalidSigners);
+    initialize(vec![public_key(&KEY_1), public_key(&KEY_2)]).assert_success();
+}

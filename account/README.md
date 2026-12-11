@@ -11,8 +11,9 @@ On Thruput, the two parts of this are separate:
   transaction from the account only if its signatures reach the weight that
   the transaction claims.
 - **Policy** is ordinary contract code. The account's methods read the
-  claimed weight with `get_auth_claim()`, which is the number of signers, and
-  decide what it allows.
+  claimed weight with `get_auth_claim()`, and decide what it allows. Each key
+  has weight 1, so at least that many signers signed. More can sign than the
+  transaction claims.
 
 The tests use the [token port](../token/README.md) as the token. Read
 [multisig_1_of_n_account](../multisig_1_of_n_account/README.md) first.
@@ -26,11 +27,12 @@ make test
 ```
 
 `make build` builds the token first, because the guest tests load its
-artifact. Expected: three native tests and two RV32 guest tests pass.
+artifact. Expected: four native tests and three RV32 guest tests pass.
 
 | Test | What it checks |
 | --- | --- |
 | `test_admission` | The node admits one signer at weight 1, and needs both signatures at weight 2. The transactions are signed with real keys. |
+| `test_invalid_signers` | `initialize` refuses a key that is listed twice, and an empty list: `Error::InvalidSigners`. |
 | `test_calls_from_another_address` | Another address that calls the account's methods gets `Error::NotRootInvocation`, and cannot initialize it again. |
 | `test_token_auth` | The Soroban test, with real token calls: one signer spends freely until the token has a limit. Adding a limit needs every signer. Then one signer spends up to the limit, and every signer spends more. Native only. |
 
@@ -55,7 +57,7 @@ admission, and the refusal of other callers.
 | Soroban | Thruput | Why |
 | --- | --- | --- |
 | `__check_auth` verifies each signature against the stored signers, in order | `initialize` registers the keys on the address. The node verifies signatures at admission | Thruput has no `__check_auth` hook. See [multisig_1_of_n_account](../multisig_1_of_n_account/README.md#differences-from-the-soroban-version). |
-| `__check_auth` counts the signatures: all signers means no limits | `signed_weight()` reads the transaction's claimed weight with `get_auth_claim()`. Each key has weight 1, so the weight is the number of signers | The node admits the transaction only if its signatures reach the claimed weight. So the claim is proof of how many signers signed. |
+| `__check_auth` counts the signatures: all signers means no limits | `signed_weight()` reads the transaction's claimed weight with `get_auth_claim()`. Each key has weight 1, so at least that many signers signed | The node admits the transaction only if its signatures reach the claimed weight. So the claim is proof of how many signers signed. |
 | The policy inspects the `auth_context`: each call that the account authorizes, by contract, function name, and arguments | The policy is in the account's own methods: `transfer`, `adjust_allowance`, and `burn` | A Thruput contract sees its caller, so the account makes each call itself. There is no list of calls to inspect. The policy covers the methods that the account has. |
 | Calls to other contracts are outside the policy, and any signer can authorize them | The account has no general call method | A raw call method, such as `invoke` in multisig_1_of_n_account, would let one signer call a token directly, around the limit. An account that needs one must check the target and the calldata. |
 | `approve(.., amount, ..)` counts as spending `amount` | `adjust_allowance(token, spender, difference)` counts an increase as spending `difference` | Thruput allowances change by differences. A decrease is always allowed. |
