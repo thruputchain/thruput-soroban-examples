@@ -22,8 +22,9 @@ network = "local"
 # Genesis parameter overrides read when the local profile is selected.
 # Use `THRUPUT_PROFILE=local thruput node` or `thruput test --integration --profile local`.
 # A `--network-config` flag replaces a value here.
-# [profile.local.network_config]
-# max_rv32_code_bytes = "256K"
+# The contract declares 96K of guest memory, and the default limit is 64K.
+[profile.local.network_config]
+max_rv32_memory_bytes = "96K"
 
 [profile.futurenet]
 network = "futurenet"

@@ -83,6 +83,7 @@ so both must pass.
 | [modular_account](modular_account/README.md) | Ported |
 | [increment_with_fuzz](increment_with_fuzz/README.md) | Ported |
 | [fuzzing](fuzzing/README.md) | Ported |
+| [import_ark_bn254](import_ark_bn254/README.md) | Ported. Needs 96 KiB of guest memory, which Futurenet does not allow yet. |
 
 ## Read more
 

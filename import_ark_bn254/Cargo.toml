@@ -20,10 +20,10 @@ test = false
 bench = false
 
 # Per-contract settings `thruput build` reads; uncomment to override a default.
-# [package.metadata.thruput]
+[package.metadata.thruput]
 # Guest data memory to declare (default 64K); the target chain's
-# `max_rv32_memory_bytes` must allow it.
-# initial_memory_bytes = "128K"
+# `max_rv32_memory_bytes` must allow it. The pairing needs more than 80K.
+initial_memory_bytes = "96K"
 
 # Three of these feature names are contracts with the toolchain — do not
 # rename them:
@@ -40,8 +40,15 @@ thruput-integration-test = ["dep:thruput-json-rpc-client", "dep:tokio", "dep:ser
 # it on the guest. Cargo resolves features per platform, so host `cargo build`
 # / `cargo check` (and rust-analyzer) see a buildable crate without `dev`
 # being a default feature, and the rv32 build stays `no_std`.
+# arkworks: the BN254 curve and its pairing, compiled into the contract.
+[dependencies]
+ark-bn254 = { version = "0.5.0", default-features = false, features = ["curve"] }
+ark-ec = { version = "0.5.0", default-features = false }
+ark-ff = { version = "0.5.0", default-features = false }
+ark-serialize = { version = "0.5.0", default-features = false }
+
 [target.'cfg(target_arch = "riscv32")'.dependencies]
-thruput-sdk = { version = "=0.67.1" }
+thruput-sdk = { version = "=0.67.1", features = ["alloc"] }
 
 [target.'cfg(not(target_arch = "riscv32"))'.dependencies]
 thruput-sdk = { version = "=0.67.1", features = ["std"] }
@@ -57,3 +64,14 @@ optional = true
 # keeping the library itself no_std for guest builds.
 [dev-dependencies]
 import-ark-bn254 = { path = ".", features = ["dev"] }
+# Random curve points for the tests.
+ark-std = "0.5.0"
+
+# The pairing code is 471 KB at the scaffold's opt-level 3, over the chain's
+# default code limit of 256 KiB. Optimized for size, it is 48 KB. Most of the
+# code is in the arkworks crates, so the setting covers every package.
+[profile.release.package."*"]
+opt-level = "z"
+
+[profile.release.package.import-ark-bn254]
+opt-level = "z"
