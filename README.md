@@ -81,6 +81,7 @@ so both must pass.
 | [account](account/README.md) | Ported |
 | [modular_account](modular_account/README.md) | Ported |
 | [increment_with_fuzz](increment_with_fuzz/README.md) | Ported |
+| [fuzzing](fuzzing/README.md) | Ported |
 
 ## Read more
 
