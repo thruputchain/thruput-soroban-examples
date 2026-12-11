@@ -5,6 +5,7 @@ use thruput_domain_separator::transaction_signature_preimage;
 use thruput_erc20_controls_if::{ERC20AdminClient, Policy};
 use thruput_erc20_if::ERC20Client;
 use thruput_erc20_metadata_if::{Name, Symbol};
+use thruput_sdk::call::{CallOutcome, ReturnBuf, contract_call};
 use thruput_sdk::types::transaction::Uniquifier;
 use thruput_sdk::*;
 use thruput_xdr::auth_claim::{AuthClaim_source_address_claim, AuthVerifyErrorCode};
@@ -92,6 +93,44 @@ pub fn claim(weight: u32) -> AuthClaim {
     }
 }
 
+/// The call that a transaction from the account makes to move its tokens:
+/// the account's `transfer` entrypoint and its arguments.
+fn transfer_call(contracts: Contracts) -> (ContractEntrypointID, Vec<u8>) {
+    let hash: [u8; 32] = hash_to_array!("AccountContract::0.1::transfer");
+    let entrypoint = ContractEntrypointID::from(<[u8; 8]>::try_from(&hash[..8]).unwrap());
+    let arguments = (contracts.token, user("receiver"), 100i128);
+    (entrypoint, encode_xdr(&arguments).unwrap())
+}
+
+/// `caller` makes a raw call to the account with `entrypoint` and `calldata`,
+/// as a transaction's root invocation does. The account's error is passed
+/// on.
+fn raw_call(
+    env: &TestEnvironmentHandle,
+    caller: &str,
+    account: ContractAddress,
+    (entrypoint, calldata): (ContractEntrypointID, Vec<u8>),
+) -> TransactResult {
+    act(env, caller, move || {
+        let mut return_buf = ReturnBuf::new();
+        let outcome = contract_call(
+            &account,
+            entrypoint,
+            u64::MAX,
+            &calldata,
+            &AuthHandleBuf::new(),
+            InvokeFlagSet::default(),
+            &mut return_buf,
+            &mut AuthHandleBuf::new(),
+        );
+        match outcome {
+            Ok(CallOutcome::Return) => {}
+            Ok(CallOutcome::Abort) => contract_abort(return_buf.as_slice()),
+            Err(_) => panic!("the call faulted"),
+        }
+    })
+}
+
 /// Whether the node would admit a transaction from the account that claims
 /// `weight` and that each `(slot, seed)` in `signers` signs. The test
 /// environment's verifier checks the signatures and weights against the keys
@@ -103,12 +142,13 @@ fn chain_accepts(
     weight: u32,
 ) -> bool {
     let height = act(env, "reader", get_block_height).assert_return_as::<BlockHeight>();
+    let (entrypoint, calldata) = transfer_call(contracts);
     let tx = Transaction {
         invocation: Invocation {
             invoked_address: contracts.account,
-            entrypoint: ContractEntrypointID::from([0x5A; 8]),
+            entrypoint,
             gas_limit: 1_000_000,
-            calldata: BytesM(vec![]),
+            calldata: BytesM(calldata),
         },
         uniquifier: Uniquifier {
             block_expiry_height: BlockHeight::new(*height + 100),
@@ -182,6 +222,11 @@ pub fn refuses_calls_from_another_address(
         account().initialize(vec![public_key(&[0x33; 32])])
     });
     assert_eq!(result.assert_abort_as::<Error>(), Error::AlreadyInitialized);
+
+    // The call that the admission test signs reaches `transfer` too, so its
+    // entrypoint and arguments are the real ones.
+    let result = raw_call(env, "mallory", contracts.account, transfer_call(contracts));
+    assert_eq!(result.assert_abort_as::<Error>(), Error::NotRootInvocation);
 }
 
 /// The signers must be different keys, and there must be 1 to 21 of them.

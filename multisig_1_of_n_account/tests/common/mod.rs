@@ -5,6 +5,7 @@ use thruput_domain_separator::transaction_signature_preimage;
 use thruput_erc20_controls_if::{ERC20AdminClient, Policy};
 use thruput_erc20_if::ERC20Client;
 use thruput_erc20_metadata_if::{Name, Symbol};
+use thruput_sdk::call::{CallOutcome, ReturnBuf, contract_call};
 use thruput_sdk::types::transaction::Uniquifier;
 use thruput_sdk::*;
 use thruput_xdr::auth_claim::{AuthClaim_source_address_claim, AuthVerifyErrorCode};
@@ -92,6 +93,51 @@ pub fn transfer_call(to: ContractAddress, amount: i128) -> (ContractEntrypointID
     (entrypoint, encode_xdr(&(to, amount)).unwrap())
 }
 
+/// The call that a transaction from the account makes to move its tokens:
+/// the account's `invoke` entrypoint, with a token transfer as its
+/// arguments.
+fn invoke_call(contracts: Contracts) -> (ContractEntrypointID, Vec<u8>) {
+    let hash: [u8; 32] = hash_to_array!("Account::0.1::invoke");
+    let entrypoint = ContractEntrypointID::from(<[u8; 8]>::try_from(&hash[..8]).unwrap());
+    let (transfer, transfer_calldata) = transfer_call(user("receiver"), 100);
+    let arguments = (
+        contracts.token,
+        transfer,
+        u64::MAX,
+        BytesM::<{ u32::MAX }>(transfer_calldata),
+    );
+    (entrypoint, encode_xdr(&arguments).unwrap())
+}
+
+/// `caller` makes a raw call to the account with `entrypoint` and `calldata`,
+/// as a transaction's root invocation does. The account's error is passed
+/// on.
+fn raw_call(
+    env: &TestEnvironmentHandle,
+    caller: &str,
+    account: ContractAddress,
+    (entrypoint, calldata): (ContractEntrypointID, Vec<u8>),
+) -> TransactResult {
+    act(env, caller, move || {
+        let mut return_buf = ReturnBuf::new();
+        let outcome = contract_call(
+            &account,
+            entrypoint,
+            u64::MAX,
+            &calldata,
+            &AuthHandleBuf::new(),
+            InvokeFlagSet::default(),
+            &mut return_buf,
+            &mut AuthHandleBuf::new(),
+        );
+        match outcome {
+            Ok(CallOutcome::Return) => {}
+            Ok(CallOutcome::Abort) => contract_abort(return_buf.as_slice()),
+            Err(_) => panic!("the call faulted"),
+        }
+    })
+}
+
 /// Whether the node would admit a transaction from the account that the key
 /// with `seed` signs as the key in `slot`. The test environment's verifier
 /// checks the signature against the keys that the chain has for the account.
@@ -104,7 +150,7 @@ fn chain_accepts(
     tamper: bool,
 ) -> bool {
     let height = act(env, "reader", get_block_height).assert_return_as::<BlockHeight>();
-    let (entrypoint, calldata) = transfer_call(user("receiver"), 100);
+    let (entrypoint, calldata) = invoke_call(contracts);
     let tx = Transaction {
         invocation: Invocation {
             invoked_address: contracts.account,
@@ -243,6 +289,11 @@ pub fn refuses_call_from_another_address(
             &calldata,
         )
     });
+    assert_eq!(result.assert_abort_as::<Error>(), Error::NotRootInvocation);
+
+    // The call that the admission tests sign reaches `invoke` too, so its
+    // entrypoint and arguments are the real ones.
+    let result = raw_call(env, "mallory", contracts.account, invoke_call(contracts));
     assert_eq!(result.assert_abort_as::<Error>(), Error::NotRootInvocation);
     assert_eq!(balance(env, contracts, contracts.account), 1000);
 }
