@@ -6,7 +6,7 @@ workspace. The contracts are the same as in
 calls contract A. Here, contract B depends only on an interface crate, not on
 contract A.
 
-Source: [soroban-examples/workspace](https://github.com/stellar/soroban-examples/tree/main/workspace)
+Source: [soroban-examples/workspace](https://github.com/stellar/soroban-examples/tree/53536cf/workspace)
 
 | Member | Package | Contents |
 | --- | --- | --- |
@@ -70,5 +70,6 @@ To work on one member, pass its package: `thruput test -p contract-b`, or
 | `cargo test`, which runs only contract B's test | `cargo test --workspace` and `thruput test --workspace` | Each contract also has its own tests, natively and in the guest, as every Thruput project does. |
 | One `Makefile` with `build`, `test`, `fmt`, and `clean` | The same | |
 
-The other examples in this repository are standalone projects. This one is a
-workspace, because the workspace is what the Soroban example teaches.
+Every example in this repository with several contracts is a Cargo workspace.
+This one also shares an interface crate between its members, which is what
+the Soroban example teaches.

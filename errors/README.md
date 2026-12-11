@@ -4,7 +4,7 @@ The [increment](../increment/README.md) contract, with a limit. `increment`
 returns 1 to 5. After that, it throws `Error::LimitReached` and the count stays
 at 5.
 
-Source: [soroban-examples/errors](https://github.com/stellar/soroban-examples/tree/main/errors)
+Source: [soroban-examples/errors](https://github.com/stellar/soroban-examples/tree/53536cf/errors)
 
 ## Test and build
 

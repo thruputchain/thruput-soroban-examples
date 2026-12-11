@@ -4,6 +4,11 @@ This repository ports the [Soroban example contracts](https://github.com/stellar
 to Thruput. Each folder has the same name as its Soroban source, so you can
 read the two versions side by side.
 
+The ports follow soroban-examples at commit
+[`53536cf`](https://github.com/stellar/soroban-examples/tree/53536cf)
+(2026-12-08, soroban-sdk 30). Each example README links to its source at that
+commit.
+
 A port keeps the method names, the behavior, and the test cases of its source
 where Thruput allows it. When Thruput works differently, the example README
 lists each difference and the reason for it.
@@ -15,11 +20,16 @@ lists each difference and the reason for it.
 ## Layout
 
 Each example is a standalone project made with `thruput new`. It has its own
-toolchain, build configuration, and dependency pins. There is no shared Cargo
-workspace. An example with several contracts, such as `cross_contract` or
-`deployer`, has one project for each contract, in folders that the example's
-README lists. The `workspace` example is the exception: it is one Cargo
-workspace, because that is what it teaches.
+toolchain, build configuration, and dependency pins. No Cargo workspace spans
+the examples.
+
+- An example with several contracts is one Cargo workspace with one member
+  for each contract: `cross_contract`, `workspace`, `deployer`, and
+  `deep_contract_auth`. The example's README lists the members.
+- An example that uses another example's contract depends on it by path. Many
+  examples use the `token` port in their tests, so `make build` builds
+  `token` first. The tests load that artifact from the other example's
+  `target` folder, so do not set `CARGO_TARGET_DIR`.
 
 | File | Purpose |
 | --- | --- |
@@ -42,6 +52,8 @@ workspace, because that is what it teaches.
 cd hello_world
 make test
 ```
+
+`make test` in the repository root does the same for every example.
 
 `make test` builds the RV32 artifact with `thruput build`. It then runs the
 checks two times: natively with `cargo test`, and in the RV32 guest with
@@ -86,6 +98,16 @@ so both must pass.
 | [increment_with_fuzz](increment_with_fuzz/README.md) | Ported |
 | [fuzzing](fuzzing/README.md) | Ported |
 | [import_ark_bn254](import_ark_bn254/README.md) | Ported. Needs 96 KiB of guest memory, which Futurenet does not allow yet. |
+| [upgradeable_contract](https://github.com/stellar/soroban-examples/tree/53536cf/upgradeable_contract) | Not ported: Thruput cannot replace a deployed contract's code yet |
+| [eth_abi](https://github.com/stellar/soroban-examples/tree/53536cf/eth_abi) | Not ported: it shows a `no_std` crate in a contract, as [alloc](alloc/README.md) and [import_ark_bn254](import_ark_bn254/README.md) do |
+| [privacy-pools](https://github.com/stellar/soroban-examples/tree/53536cf/privacy-pools) | Not ported: a research prototype that needs Groth16 and Poseidon |
+
+## License
+
+[Apache-2.0](LICENSE). The examples are adapted from
+[stellar/soroban-examples](https://github.com/stellar/soroban-examples), which
+is also licensed under Apache-2.0. Each example was changed for Thruput, and
+its README lists the differences from its source.
 
 ## Read more
 

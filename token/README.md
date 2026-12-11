@@ -17,7 +17,7 @@ contracts, and the SDK's `thruput-sep41` adapter work with it:
 issuer policy. This token supports only the open policy: no holder
 authorization and no clawback, as in the Soroban example.
 
-Source: [soroban-examples/token](https://github.com/stellar/soroban-examples/tree/main/token)
+Source: [soroban-examples/token](https://github.com/stellar/soroban-examples/tree/53536cf/token)
 
 ## Test and build
 

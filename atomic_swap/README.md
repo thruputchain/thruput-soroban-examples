@@ -10,7 +10,7 @@ The tests use the [token port](../token/README.md) for both tokens.
 [atomic_multiswap](../atomic_multiswap/README.md) matches many orders in one
 call with this contract.
 
-Source: [soroban-examples/atomic_swap](https://github.com/stellar/soroban-examples/tree/main/atomic_swap)
+Source: [soroban-examples/atomic_swap](https://github.com/stellar/soroban-examples/tree/53536cf/atomic_swap)
 
 ## How a swap works
 

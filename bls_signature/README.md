@@ -9,7 +9,7 @@ Their BLS public keys are added into one aggregate key at construction. In
 BLS12-381 (`FastAggregateVerify`). Two things stop a port: Thruput has no
 `__check_auth` hook, and no host function for BLS12-381.
 
-Source: [soroban-examples/bls_signature](https://github.com/stellar/soroban-examples/tree/main/bls_signature)
+Source: [soroban-examples/bls_signature](https://github.com/stellar/soroban-examples/tree/53536cf/bls_signature)
 
 ## The account part
 

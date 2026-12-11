@@ -12,7 +12,7 @@ Any other result, such as an abort or a fault, fails the property.
 The plan decides which calls share a block. On Thruput, that is where
 concurrency bugs are: transactions in one block read the same snapshot.
 
-Source: [soroban-examples/increment_with_fuzz](https://github.com/stellar/soroban-examples/tree/main/increment_with_fuzz)
+Source: [soroban-examples/increment_with_fuzz](https://github.com/stellar/soroban-examples/tree/53536cf/increment_with_fuzz)
 
 ## Test and build
 

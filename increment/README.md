@@ -3,7 +3,7 @@
 A contract with one stored counter. `increment` adds 1 to the counter, stores
 it, and returns the new value. The first call returns 1.
 
-Source: [soroban-examples/increment](https://github.com/stellar/soroban-examples/tree/main/increment)
+Source: [soroban-examples/increment](https://github.com/stellar/soroban-examples/tree/53536cf/increment)
 
 ## Test and build
 

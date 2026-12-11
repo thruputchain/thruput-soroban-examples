@@ -4,7 +4,7 @@ The factory pattern: a contract that deploys other contracts. The deployer
 deploys a contract from its code hash and a salt, then initializes it with a
 value, in one transaction. Only the deployer's admin can deploy.
 
-Source: [soroban-examples/deployer](https://github.com/stellar/soroban-examples/tree/main/deployer)
+Source: [soroban-examples/deployer](https://github.com/stellar/soroban-examples/tree/53536cf/deployer)
 
 The example is one Cargo workspace with a member crate for each contract:
 

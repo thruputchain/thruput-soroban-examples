@@ -9,7 +9,7 @@ pair of tokens:
 
 The tests use the [token port](../token/README.md) for both tokens.
 
-Source: [soroban-examples/liquidity_pool](https://github.com/stellar/soroban-examples/tree/main/liquidity_pool)
+Source: [soroban-examples/liquidity_pool](https://github.com/stellar/soroban-examples/tree/53536cf/liquidity_pool)
 
 ## Test and build
 

@@ -4,7 +4,7 @@ A catalogue of the types that a contract can take and return. Most methods
 return their argument unchanged. The contract also has an odd-number check, a
 method that names its caller in an event, and a counter.
 
-Source: [soroban-examples/other_custom_types](https://github.com/stellar/soroban-examples/tree/main/other_custom_types)
+Source: [soroban-examples/other_custom_types](https://github.com/stellar/soroban-examples/tree/53536cf/other_custom_types)
 
 ## Test and build
 

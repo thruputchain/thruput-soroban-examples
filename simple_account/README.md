@@ -5,7 +5,7 @@ key. Thruput needs no contract for this: an account owned by one key is built
 into the protocol. This example has no code. It shows how the Soroban contract
 maps to a Thruput pubkey account.
 
-Source: [soroban-examples/simple_account](https://github.com/stellar/soroban-examples/tree/main/simple_account)
+Source: [soroban-examples/simple_account](https://github.com/stellar/soroban-examples/tree/53536cf/simple_account)
 
 ## The Thruput way
 
@@ -13,9 +13,9 @@ Source: [soroban-examples/simple_account](https://github.com/stellar/soroban-exa
 thruput keys generate alice
 ```
 
-The command prints the key and its account address. The address is a hash of
-the public key, so the account exists as soon as the key does. Nothing is
-deployed.
+The command prints the key and its account address. The address is derived
+from a hash of the public key and a nonce, so the account exists as soon as
+the key does. Nothing is deployed. The account address is the one to fund.
 
 ```text
 [ok] Generated ed25519 key `alice`
@@ -30,7 +30,7 @@ Fund the address, and the key can sign transactions from it:
 ## How it works
 
 - A transaction from a pubkey account carries the public key and one
-  signature. The node checks that the key's hash gives the account address
+  signature. The node checks that the account address is derived from the key
   and that the signature is valid, before any contract code runs.
 - The account has no code of its own. When it is the root of a transaction,
   the runtime runs the network's DefaultWallet contract for it, which makes

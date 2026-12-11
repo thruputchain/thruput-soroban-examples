@@ -10,7 +10,7 @@ claimant can then claim the whole amount:
 The contract takes one deposit only. The tests use the
 [token port](../token/README.md) as the token.
 
-Source: [soroban-examples/timelock](https://github.com/stellar/soroban-examples/tree/main/timelock)
+Source: [soroban-examples/timelock](https://github.com/stellar/soroban-examples/tree/53536cf/timelock)
 
 ## Test and build
 
@@ -65,6 +65,11 @@ this repository use grants.
 | The test sets the ledger timestamp to 12345 | The tests fix the block timepoint with `advance_block_at`, and bounds are one second after it | Blocks move only forward in time, so the tests start a little after the current block. |
 | `claimants` is a `soroban_sdk::Vec` | `claimants` is an `alloc::vec::Vec`, with the `alloc` feature on the guest SDK | Thruput uses Rust's types. |
 | Instance storage for the flag and the balance. `claim` removes the balance | `Value` fields. `claim` deletes the balance with `delete_exclusive`, and `deposit` writes with `set_exclusive` | Transactions in one block read the same snapshot, so two claims both see the deposit. The exclusive delete lets only one of them land. With a plain `delete`, both land and the contract pays twice when it holds enough tokens. `test_one_claim_per_block` shows this. |
+
+As in Soroban, `deposit` accepts an empty claimant list, and a `Before` bound
+that has already passed. Nobody can claim such a deposit, and the contract
+has no refund. The [fuzzing](../fuzzing/README.md) example adds the claimant
+check, as Soroban's fuzzing example does.
 
 On a network, the contract pays the storage deposits for its entries, so
 deploy it with `thruput deploy --fund`. The tests use

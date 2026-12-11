@@ -18,7 +18,7 @@ On Thruput, the two parts of this are separate:
 The tests use the [token port](../token/README.md) as the token. Read
 [multisig_1_of_n_account](../multisig_1_of_n_account/README.md) first.
 
-Source: [soroban-examples/account](https://github.com/stellar/soroban-examples/tree/main/account)
+Source: [soroban-examples/account](https://github.com/stellar/soroban-examples/tree/53536cf/account)
 
 ## Test and build
 

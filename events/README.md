@@ -3,7 +3,7 @@
 The [increment](../increment/README.md) contract, with an event. Each call to
 `increment` emits an `IncrementEvent` with the new count as its payload.
 
-Source: [soroban-examples/events](https://github.com/stellar/soroban-examples/tree/main/events)
+Source: [soroban-examples/events](https://github.com/stellar/soroban-examples/tree/53536cf/events)
 
 ## Test and build
 

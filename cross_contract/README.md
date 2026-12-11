@@ -4,7 +4,7 @@ Contract B calls contract A. `ContractA::add(x, y)` returns `x + y`.
 `ContractB::add_with(contract, x, y)` calls `add` on contract A at `contract`
 and returns the result.
 
-Source: [soroban-examples/cross_contract](https://github.com/stellar/soroban-examples/tree/main/cross_contract)
+Source: [soroban-examples/cross_contract](https://github.com/stellar/soroban-examples/tree/53536cf/cross_contract)
 
 The example is one Cargo workspace with a member crate for each contract:
 

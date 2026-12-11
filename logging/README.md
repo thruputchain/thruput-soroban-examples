@@ -3,7 +3,7 @@
 `hello` logs `Hello <value>` while you develop. It changes no state and
 returns nothing.
 
-Source: [soroban-examples/logging](https://github.com/stellar/soroban-examples/tree/main/logging)
+Source: [soroban-examples/logging](https://github.com/stellar/soroban-examples/tree/53536cf/logging)
 
 ## Test and build
 

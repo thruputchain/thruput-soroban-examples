@@ -7,7 +7,7 @@ each epoch. The admin can always mint.
 
 The tests use the [token port](../token/README.md) as the token.
 
-Source: [soroban-examples/mint-lock](https://github.com/stellar/soroban-examples/tree/main/mint-lock)
+Source: [soroban-examples/mint-lock](https://github.com/stellar/soroban-examples/tree/53536cf/mint-lock)
 
 ## Test and build
 

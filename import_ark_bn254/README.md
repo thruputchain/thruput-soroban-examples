@@ -9,7 +9,7 @@ Thruput has no host function for BN254 or any other pairing curve. The whole
 pairing runs as contract code in the RV32 guest, and costs about 78 million
 gas. The limit for one transaction is 1 billion.
 
-Source: [soroban-examples/import_ark_bn254](https://github.com/stellar/soroban-examples/tree/main/import_ark_bn254)
+Source: [soroban-examples/import_ark_bn254](https://github.com/stellar/soroban-examples/tree/53536cf/import_ark_bn254)
 
 ## Test and build
 

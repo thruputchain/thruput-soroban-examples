@@ -5,7 +5,7 @@ which is `false` until it is set. `set(paused)` stores a new flag. The
 [increment_with_pause](../increment_with_pause/README.md) example reads this
 contract before it increments.
 
-Source: [soroban-examples/pause](https://github.com/stellar/soroban-examples/tree/main/pause)
+Source: [soroban-examples/pause](https://github.com/stellar/soroban-examples/tree/53536cf/pause)
 
 > [!WARNING]
 > Anyone can call `set`, as in the Soroban example. A real contract must allow

@@ -6,7 +6,7 @@ for this: ML-DSA-65 is one of the two signature schemes that the protocol
 accepts for accounts. This example has no code. It shows how the Soroban
 contract maps to a Thruput pubkey account.
 
-Source: [soroban-examples/ml_dsa_account](https://github.com/stellar/soroban-examples/tree/main/ml_dsa_account)
+Source: [soroban-examples/ml_dsa_account](https://github.com/stellar/soroban-examples/tree/53536cf/ml_dsa_account)
 
 ## The Thruput way
 
@@ -14,8 +14,9 @@ Source: [soroban-examples/ml_dsa_account](https://github.com/stellar/soroban-exa
 thruput keys generate carol --scheme mldsa65
 ```
 
-The command prints the account address, which is a hash of the public key.
-Nothing is deployed.
+The command prints a hash of the public key and the account address. The
+address is derived from that hash and a nonce, so the two values differ.
+Nothing is deployed. The account address is the one to fund.
 
 ```text
 [ok] Generated mldsa65 key `carol`

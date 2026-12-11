@@ -17,7 +17,7 @@ This port also refuses a claim that is not positive. Soroban's version leaves
 that to the token, which refuses a negative transfer. Here the contract checks
 its own input, so its arithmetic does not depend on the token.
 
-Source: [soroban-examples/fuzzing](https://github.com/stellar/soroban-examples/tree/main/fuzzing)
+Source: [soroban-examples/fuzzing](https://github.com/stellar/soroban-examples/tree/53536cf/fuzzing)
 
 ## Test and build
 

@@ -11,7 +11,7 @@ This contract only matches orders and submits them, as any matcher could.
 The tests use the [token port](../token/README.md) for both tokens. Read
 [atomic_swap](../atomic_swap/README.md) first.
 
-Source: [soroban-examples/atomic_multiswap](https://github.com/stellar/soroban-examples/tree/main/atomic_multiswap)
+Source: [soroban-examples/atomic_multiswap](https://github.com/stellar/soroban-examples/tree/53536cf/atomic_multiswap)
 
 ## Test and build
 

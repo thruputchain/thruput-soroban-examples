@@ -4,7 +4,7 @@ Soroban's example shows how to extend the time to live (TTL) of contract data,
 and how to test it. Thruput storage has no TTL, so this example has no code.
 It shows what replaces TTL on Thruput.
 
-Source: [soroban-examples/ttl](https://github.com/stellar/soroban-examples/tree/main/ttl)
+Source: [soroban-examples/ttl](https://github.com/stellar/soroban-examples/tree/53536cf/ttl)
 
 ## The Thruput way
 

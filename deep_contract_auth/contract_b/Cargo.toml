@@ -36,13 +36,13 @@ entrypoints = []
 dev = ["thruput-sdk/dev", "contract-c/dev"]
 thruput-integration-test = ["dep:thruput-json-rpc-client", "dep:tokio", "dep:serde_json"]
 
+[dependencies]
+contract-c = { workspace = true }
+
 # `thruput-sdk` is declared per target because it needs `std` on the host and forbids
 # it on the guest. Cargo resolves features per platform, so host `cargo build`
 # / `cargo check` (and rust-analyzer) see a buildable crate without `dev`
 # being a default feature, and the rv32 build stays `no_std`.
-[dependencies]
-contract-c = { workspace = true }
-
 [target.'cfg(target_arch = "riscv32")'.dependencies]
 thruput-sdk = { workspace = true }
 

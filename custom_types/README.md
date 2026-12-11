@@ -4,7 +4,7 @@ A counter that stores a custom type. `State` holds the count and the last
 increment. `increment(incr)` adds `incr` to the count and returns the new
 count. `get_state` returns the whole `State`.
 
-Source: [soroban-examples/custom_types](https://github.com/stellar/soroban-examples/tree/main/custom_types)
+Source: [soroban-examples/custom_types](https://github.com/stellar/soroban-examples/tree/53536cf/custom_types)
 
 ## Test and build
 

@@ -3,7 +3,7 @@
 The simplest contract. `hello` takes a name and returns the list
 `["Hello", <name>]`. The contract stores no state.
 
-Source: [soroban-examples/hello_world](https://github.com/stellar/soroban-examples/tree/main/hello_world)
+Source: [soroban-examples/hello_world](https://github.com/stellar/soroban-examples/tree/53536cf/hello_world)
 
 ## Test and build
 

@@ -7,7 +7,7 @@ at the offer's price.
 
 The tests use the [token port](../token/README.md) for both tokens.
 
-Source: [soroban-examples/single_offer](https://github.com/stellar/soroban-examples/tree/main/single_offer)
+Source: [soroban-examples/single_offer](https://github.com/stellar/soroban-examples/tree/53536cf/single_offer)
 
 ## Test and build
 

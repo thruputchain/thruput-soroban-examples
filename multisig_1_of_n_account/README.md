@@ -10,7 +10,7 @@ key signs it. The contract's `invoke` method makes a call as the account.
 The tests use the [token port](../token/README.md) as a contract for the
 account to call. Read [simple_account](../simple_account/README.md) first.
 
-Source: [soroban-examples/multisig_1_of_n_account](https://github.com/stellar/soroban-examples/tree/main/multisig_1_of_n_account)
+Source: [soroban-examples/multisig_1_of_n_account](https://github.com/stellar/soroban-examples/tree/53536cf/multisig_1_of_n_account)
 
 ## Test and build
 

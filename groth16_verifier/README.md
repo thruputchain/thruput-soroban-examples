@@ -8,7 +8,7 @@ host's curve functions: a multi-scalar multiplication over the public inputs,
 then a pairing check. Thruput has no host function for a pairing curve, so
 this example cannot be ported the same way.
 
-Source: [soroban-examples/groth16_verifier](https://github.com/stellar/soroban-examples/tree/main/groth16_verifier)
+Source: [soroban-examples/groth16_verifier](https://github.com/stellar/soroban-examples/tree/53536cf/groth16_verifier)
 
 ## What Thruput has today
 

@@ -7,7 +7,7 @@ and authorizes the deeper call to C with an auth token that B passes on.
 A common real case is a token transfer deep in a call chain: a vault calls a
 router, and the router calls the token to move the vault's funds.
 
-Source: [soroban-examples/deep_contract_auth](https://github.com/stellar/soroban-examples/tree/main/deep_contract_auth)
+Source: [soroban-examples/deep_contract_auth](https://github.com/stellar/soroban-examples/tree/53536cf/deep_contract_auth)
 
 The example is one Cargo workspace with a member crate for each contract:
 
@@ -72,7 +72,7 @@ guest.
 | --- | --- | --- |
 | `env.authorize_as_current_contract(..)` with an entry for C's `authorized_fn_c(A)` | `mint_auth_token(..)` with consumer C and an `AuthorizeFnC` payload | Soroban adds an entry to an authorization tree that any matching `require_auth` deeper in the call can use. A Thruput auth token is a value that the runtime binds to its minter and consumer. |
 | The authorization travels beside the calls | The token is an argument of B's and C's methods | Tokens never flow implicitly. A method that does not take a token cannot use one. |
-| Soroban binds the authorization to C, the function name, and its arguments | The token binds the consumer (C) and the payload type. C checks the minter | The payload type says what the token allows. A token for C cannot be used anywhere else. |
+| Soroban binds the authorization to C, the function name, and its arguments | The token binds the consumer (C) and the payload's bytes. C checks the minter | A token for C cannot be used anywhere else. The token does not record the payload's Rust type: the method that receives it chooses the type to decode. C has one such method, so the payload needs no tag. A consumer with two grants that encode the same way must put an operation tag in the payload and check it. |
 | B's `authorizer.require_auth()` | `ensure(get_caller() == *authorizer, Error::NotAuthorized)` | A called B directly, so the caller check is enough. This matches Soroban's rule that a contract authorizes its direct calls. |
 | C's `authorizer.require_auth()` | `auth.consume()`, then `ensure(minter == *authorizer, Error::NotAuthorized)` | C must check the minter. Any contract can mint a token with this payload, so a token alone proves nothing. Without the check, `test_another_minters_token` fails. |
 | The authorization lasts for one invocation | The token is valid through the current block and can be consumed once | `mint_auth_token` takes an expiry block height. |

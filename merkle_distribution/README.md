@@ -9,7 +9,7 @@ The tests use the [token port](../token/README.md) as the token.
 thruput-examples' [airdrop](https://github.com/thruputchain/thruput-examples/tree/main/contracts/airdrop)
 shows the same goal with an allowlist instead of Merkle proofs.
 
-Source: [soroban-examples/merkle_distribution](https://github.com/stellar/soroban-examples/tree/main/merkle_distribution)
+Source: [soroban-examples/merkle_distribution](https://github.com/stellar/soroban-examples/tree/53536cf/merkle_distribution)
 
 ## Test and build
 

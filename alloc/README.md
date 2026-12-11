@@ -3,7 +3,7 @@
 `sum(count)` puts the numbers `0..count` into a heap-allocated vector, then
 returns their sum. The contract stores no state.
 
-Source: [soroban-examples/alloc](https://github.com/stellar/soroban-examples/tree/main/alloc)
+Source: [soroban-examples/alloc](https://github.com/stellar/soroban-examples/tree/53536cf/alloc)
 
 ## Test and build
 

@@ -8,7 +8,7 @@ authenticates itself in its own way. The account acts when a signer calls it.
 The tests use the [token port](../token/README.md) as a contract for the
 account to call. Read [simple_account](../simple_account/README.md) first.
 
-Source: [soroban-examples/modular_account](https://github.com/stellar/soroban-examples/tree/main/modular_account)
+Source: [soroban-examples/modular_account](https://github.com/stellar/soroban-examples/tree/53536cf/modular_account)
 
 ## Test and build
 

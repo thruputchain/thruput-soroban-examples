@@ -5,7 +5,7 @@ each increment, the contract asks a [pause](../pause/README.md) contract
 whether it is paused. If it is, `increment` throws `Error::Paused` and the
 count does not change.
 
-Source: [soroban-examples/increment_with_pause](https://github.com/stellar/soroban-examples/tree/main/increment_with_pause)
+Source: [soroban-examples/increment_with_pause](https://github.com/stellar/soroban-examples/tree/53536cf/increment_with_pause)
 
 ## Test and build
 

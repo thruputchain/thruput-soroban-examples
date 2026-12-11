@@ -3,7 +3,7 @@
 A counter for each user. `increment(value)` adds `value` to the caller's own
 counter and returns the new count. Only a user can change that user's counter.
 
-Source: [soroban-examples/auth](https://github.com/stellar/soroban-examples/tree/main/auth)
+Source: [soroban-examples/auth](https://github.com/stellar/soroban-examples/tree/53536cf/auth)
 
 ## Test and build
 
