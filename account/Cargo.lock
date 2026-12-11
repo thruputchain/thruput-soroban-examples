@@ -7,9 +7,16 @@ name = "account"
 version = "0.1.0"
 dependencies = [
  "account",
+ "ed25519-dalek",
  "serde_json",
+ "thruput-domain-separator",
+ "thruput-erc20-controls-if",
+ "thruput-erc20-if",
+ "thruput-erc20-metadata-if",
  "thruput-json-rpc-client",
  "thruput-sdk",
+ "thruput-xdr 0.74.0",
+ "token",
  "tokio",
 ]
 
@@ -216,6 +223,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "curve25519-dalek"
+version = "5.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "94c1aa5a9b7626ed65ac0cf5ea9d4f1547af89017fbac20bd4de40022fff516f"
+dependencies = [
+ "cfg-if",
+ "cpufeatures 0.3.2",
+ "curve25519-dalek-derive",
+ "digest 0.11.3",
+ "fiat-crypto",
+ "rustc_version",
+ "subtle",
+ "zeroize",
+]
+
+[[package]]
+name = "curve25519-dalek-derive"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f46882e17999c6cc590af592290432be3bce0428cb0d5f8b6715e4dc7b383eb3"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "darling"
 version = "0.24.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -294,6 +328,28 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
+name = "ed25519"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "29fcf32e6c73d1079f83ab4d782de2d81620346a5f38c6237a86a22f8368980a"
+dependencies = [
+ "signature",
+]
+
+[[package]]
+name = "ed25519-dalek"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de"
+dependencies = [
+ "curve25519-dalek",
+ "ed25519",
+ "sha2",
+ "subtle",
+ "zeroize",
+]
+
+[[package]]
 name = "encoding_rs"
 version = "0.8.44"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -337,6 +393,12 @@ name = "escape-bytes"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2bfcf67fea2815c2fc3b90873fae90957be12ff417335dfadc7f52927feb03b2"
+
+[[package]]
+name = "fiat-crypto"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "64cd1e32ddd350061ae6edb1b082d7c54915b5c672c389143b9a63403a109f24"
 
 [[package]]
 name = "find-msvc-tools"
@@ -1256,6 +1318,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ca420ddf5554e546a707e0ecb8bd311d505ee00b40982a7064b8bdc48aa59336"
 
 [[package]]
+name = "rustc_version"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cfcb3a22ef46e85b45de6ee7e79d063319ebb6594faafcf1c225ea92ab6e9b92"
+dependencies = [
+ "semver",
+]
+
+[[package]]
 name = "rustls"
 version = "0.23.48"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1405,6 +1476,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "semver"
+version = "1.0.28"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
+
+[[package]]
 name = "serde"
 version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1509,6 +1586,12 @@ dependencies = [
  "errno",
  "libc",
 ]
+
+[[package]]
+name = "signature"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "28d567dcbaf0049cb8ac2608a76cd95ff9e4412e1899d389ee400918ca7537f5"
 
 [[package]]
 name = "simdutf8"
@@ -1689,6 +1772,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "thruput-domain-separator"
+version = "0.67.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cb191b760aa3d09cf5f93101861ec68fadcdfcb02c51786c92073cb1b807e456"
+dependencies = [
+ "sha2",
+ "thruput-contract-spec",
+ "thruput-xdr 0.74.0",
+ "thruput-xdrs",
+]
+
+[[package]]
 name = "thruput-encoding"
 version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1698,6 +1793,42 @@ dependencies = [
  "thiserror 2.0.21",
  "thruput-xdr 0.73.0",
  "zeroize",
+]
+
+[[package]]
+name = "thruput-erc20-controls-if"
+version = "0.1.84"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d35b71c6c863b8550f6e374b2d0831464770f1b5b12b6e8bff08f2ae52b4888f"
+dependencies = [
+ "heapless",
+ "thiserror 2.0.21",
+ "thruput-erc20-if",
+ "thruput-erc20-metadata-if",
+ "thruput-sdk",
+]
+
+[[package]]
+name = "thruput-erc20-if"
+version = "0.1.84"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c56d2cb025d08c6d3f0efa59e82506d767073eb0de9b2e3d506bbe93f4ecc5cf"
+dependencies = [
+ "thiserror 2.0.21",
+ "thruput-sdk",
+ "thruput-xdr 0.74.0",
+]
+
+[[package]]
+name = "thruput-erc20-metadata-if"
+version = "0.1.84"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "72bd37aa29694c94994086213ad5e1c2eed0db555bbb6be7b89d0d51d795f537"
+dependencies = [
+ "heapless",
+ "thiserror 2.0.21",
+ "thruput-sdk",
+ "thruput-xdr 0.74.0",
 ]
 
 [[package]]
@@ -2091,6 +2222,16 @@ checksum = "abc840c238154d58f9e86b2792261edfde565a17696e1cda1a449de27979801a"
 dependencies = [
  "displaydoc",
  "zerovec",
+]
+
+[[package]]
+name = "token"
+version = "0.1.0"
+dependencies = [
+ "thruput-erc20-controls-if",
+ "thruput-erc20-if",
+ "thruput-erc20-metadata-if",
+ "thruput-sdk",
 ]
 
 [[package]]

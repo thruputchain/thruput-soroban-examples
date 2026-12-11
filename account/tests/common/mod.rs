@@ -1,16 +1,185 @@
-use account::ContractClient;
+use account::{AccountContractClient, Error};
+use ed25519_dalek::{Signer, SigningKey};
+use std::panic::UnwindSafe;
+use thruput_domain_separator::transaction_signature_preimage;
+use thruput_erc20_controls_if::{ERC20AdminClient, Policy};
+use thruput_erc20_if::ERC20Client;
+use thruput_erc20_metadata_if::{Name, Symbol};
+use thruput_sdk::types::transaction::Uniquifier;
 use thruput_sdk::*;
+use thruput_xdr::auth_claim::{AuthClaim_source_address_claim, AuthVerifyErrorCode};
+use thruput_xdr::transaction::{DecoratedSignature, Invocation, SignedTransaction, Transaction};
 
-static NONCE: SHA256Hash = thruput_sdk::sha256_static!("ACCOUNT_NONCE");
+static ACCOUNT_NONCE: SHA256Hash = sha256_static!("ACCOUNT_NONCE");
+static TOKEN_NONCE: SHA256Hash = sha256_static!("TOKEN_NONCE");
 
-// Both test entry points call this function with their registered contract.
-pub fn initializes(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
-    let result = env.transact(|tx| {
-        tx.call(&ContractAddress::named("test_deploy")).run(|| {
-            let address = deploy_contract(&NONCE, contract_hash);
-            ContractClient::new(&address).initialize();
+/// The seeds of the account's two keys.
+pub const KEY_1: [u8; 32] = [0x11; 32];
+pub const KEY_2: [u8; 32] = [0x22; 32];
+
+pub fn user(name: &str) -> ContractAddress {
+    ContractAddress::named(name)
+}
+
+fn public_key(seed: &[u8; 32]) -> PublicKey {
+    PublicKey::Ed25519 {
+        ed25519: Ed25519PublicKey::from(SigningKey::from_bytes(seed).verifying_key().to_bytes()),
+    }
+}
+
+/// `caller` runs `f` in one transaction. The block is then committed, so the
+/// next transaction sees the result.
+pub fn act<T: WriteXDR>(
+    env: &TestEnvironmentHandle,
+    caller: &str,
+    f: impl FnOnce() -> T + UnwindSafe,
+) -> TransactResult {
+    let caller = user(caller);
+    let result = env.transact(|tx| tx.call(&caller).run(f));
+    env.advance_block();
+    result
+}
+
+/// The account and a token.
+#[derive(Clone, Copy)]
+pub struct Contracts {
+    pub account: ContractAddress,
+    pub token: Address<ERC20Client>,
+}
+
+/// Deploys the account and registers its two keys, in one transaction. Also
+/// deploys a token and mints 20000 to the account.
+pub fn setup(
+    env: &TestEnvironmentHandle,
+    account_hash: SHA256Hash,
+    token_hash: SHA256Hash,
+) -> Contracts {
+    let (account, token) = act(env, "deployer", move || {
+        let account = deploy_contract(&ACCOUNT_NONCE, &account_hash);
+        AccountContractClient::new(&account)
+            .initialize(vec![public_key(&KEY_1), public_key(&KEY_2)]);
+
+        let token = deploy_contract(&TOKEN_NONCE, &token_hash);
+        ERC20AdminClient::new(&token).initialize(
+            &user("deployer"),
+            Name::try_from("name").unwrap(),
+            Symbol::try_from("symbol").unwrap(),
+            7,
+            Policy {
+                auth_required: false,
+                auth_revocable: false,
+                clawback_enabled: false,
+            },
+        );
+        ERC20Client::new(&token).mint(&account, 20_000);
+        (account, token)
+    })
+    .assert_return_as::<(ContractAddress, ContractAddress)>();
+    Contracts {
+        account,
+        token: token.into(),
+    }
+}
+
+/// A claim that the transaction's signers have `weight`. Each of the
+/// account's signers has weight 1, so the weight is the number of signers.
+pub fn claim(weight: u32) -> AuthClaim {
+    AuthClaim::kSourceAddressAuthData {
+        source_address_claim: AuthClaim_source_address_claim {
+            allowed_keys: (1 << account::MAX_SIGNERS) - 1,
+            required_weight: weight,
+        },
+    }
+}
+
+/// Whether the node would admit a transaction from the account that claims
+/// `weight` and that each `(slot, seed)` in `signers` signs. The test
+/// environment's verifier checks the signatures and weights against the keys
+/// that the chain has for the account.
+fn chain_accepts(
+    env: &TestEnvironmentHandle,
+    contracts: Contracts,
+    signers: &[(u32, &[u8; 32])],
+    weight: u32,
+) -> bool {
+    let height = act(env, "reader", get_block_height).assert_return_as::<BlockHeight>();
+    let tx = Transaction {
+        invocation: Invocation {
+            invoked_address: contracts.account,
+            entrypoint: ContractEntrypointID::from([0x5A; 8]),
+            gas_limit: 1_000_000,
+            calldata: BytesM(vec![]),
+        },
+        uniquifier: Uniquifier {
+            block_expiry_height: BlockHeight::new(*height + 100),
+            nonce: 1,
+        },
+        contracts_to_deploy: VecM(vec![]),
+        auth_claim: claim(weight),
+    };
+    let preimage = transaction_signature_preimage(&test_network_hash(), &tx).unwrap();
+    let signatures: Vec<DecoratedSignature> = signers
+        .iter()
+        .map(|(slot, seed)| DecoratedSignature {
+            public_key_id: *slot,
+            signature: Signature::Ed25519 {
+                ed25519: Ed25519Signature::from(
+                    SigningKey::from_bytes(seed).sign(&preimage).to_bytes(),
+                ),
+            },
         })
+        .collect();
+    let signed = SignedTransaction {
+        tx,
+        signatures: signatures.try_into().unwrap(),
+        pubkey_claim_key: None,
+    };
+    env.verify_signed_transaction_auth(&signed) == AuthVerifyErrorCode(0)
+}
+
+// Both test entry points call these functions with their registered contracts.
+
+/// The node admits a transaction at the weight that its signers reach. One
+/// signer can claim weight 1. Weight 2, which the policy reads as "every
+/// signer", needs both signatures.
+pub fn admits_by_signed_weight(
+    env: &TestEnvironmentHandle,
+    account_hash: SHA256Hash,
+    token_hash: SHA256Hash,
+) {
+    let contracts = setup(env, account_hash, token_hash);
+
+    assert!(chain_accepts(env, contracts, &[(0, &KEY_1)], 1));
+    assert!(chain_accepts(env, contracts, &[(1, &KEY_2)], 1));
+    assert!(!chain_accepts(env, contracts, &[(0, &KEY_1)], 2));
+    assert!(chain_accepts(
+        env,
+        contracts,
+        &[(0, &KEY_1), (1, &KEY_2)],
+        2
+    ));
+}
+
+/// Another address that calls the account's methods is refused: only a
+/// transaction from the account carries its signers.
+pub fn refuses_calls_from_another_address(
+    env: &TestEnvironmentHandle,
+    account_hash: SHA256Hash,
+    token_hash: SHA256Hash,
+) {
+    let contracts = setup(env, account_hash, token_hash);
+    let account = move || AccountContractClient::new(&contracts.account);
+
+    let result = act(env, "mallory", move || {
+        account().transfer(&contracts.token, &user("mallory"), 1)
     });
-    result.assert_success();
-    result.assert_no_events();
+    assert_eq!(result.assert_abort_as::<Error>(), Error::NotRootInvocation);
+    let result = act(env, "mallory", move || {
+        account().add_limit(contracts.token.address(), 0)
+    });
+    assert_eq!(result.assert_abort_as::<Error>(), Error::NotRootInvocation);
+    let result = act(env, "mallory", move || {
+        account().initialize(vec![public_key(&[0x33; 32])])
+    });
+    assert_eq!(result.assert_abort_as::<Error>(), Error::AlreadyInitialized);
 }

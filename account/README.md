@@ -1,45 +1,70 @@
-# account
+# Account
 
-A Rust contract for Thruput's RV32 runtime. Start in
-[src/implementation.rs](src/implementation.rs) and
-[tests/common/mod.rs](tests/common/mod.rs).
+A multisig account with a spend policy for each token. Any one signer can
+act for the account. Spending more than a token's limit, or changing a limit,
+needs every signer.
 
-## Setup
+On Thruput, the two parts of this are separate:
 
-Install the Thruput CLI and Rust with rustup. Cargo uses the toolchain in
-`rust-toolchain.toml` and fetches dependencies from crates.io. Native tests
-download the test executor on supported platforms. See the
-[getting started guide](https://www.thruput.network/docs/start/getting-started/)
-for installation.
+- **Authentication** is the protocol's job. The contract registers its
+  signers' keys on its own address, each with weight 1. The node admits a
+  transaction from the account only if its signatures reach the weight that
+  the transaction claims.
+- **Policy** is ordinary contract code. The account's methods read the
+  claimed weight with `get_auth_claim()`, which is the number of signers, and
+  decide what it allows.
+
+The tests use the [token port](../token/README.md) as the token. Read
+[multisig_1_of_n_account](../multisig_1_of_n_account/README.md) first.
+
+Source: [soroban-examples/account](https://github.com/stellar/soroban-examples/tree/main/account)
 
 ## Test and build
 
 ```sh
-cargo test
-thruput build
-thruput test
+make test
 ```
 
-`cargo test` runs the shared behavior checks with the native executor.
-`thruput test` builds the RV32 artifact and runs the same checks through
-`tests/test_rv32.rs`. Add behavior checks in `tests/common/mod.rs` and call them
-from both test entry points. Native success does not establish guest execution.
+`make build` builds the token first, because the guest tests load its
+artifact. Expected: three native tests and two RV32 guest tests pass.
 
-The default lowered artifact is `target/thruput/account.rv32a`.
-Use the reported path if build output is configured elsewhere. The adjacent
-`.spec.json` describes its public interface and declared events.
-Building and testing locally does not deploy to a network.
+| Test | What it checks |
+| --- | --- |
+| `test_admission` | The node admits one signer at weight 1, and needs both signatures at weight 2. The transactions are signed with real keys. |
+| `test_calls_from_another_address` | Another address that calls the account's methods gets `Error::NotRootInvocation`, and cannot initialize it again. |
+| `test_token_auth` | The Soroban test, with real token calls: one signer spends freely until the token has a limit. Adding a limit needs every signer. Then one signer spends up to the limit, and every signer spends more. Native only. |
 
-For node-backed RPC tests, run `thruput test --integration`. This requires a
-compatible local runtime; see `tests/integration.rs` and `thruput test --help`.
+`test_token_auth` is native only. The test environment runs a closure as a
+transaction's root frame, not the deployed code, so a test cannot run the
+RV32 artifact as the root invocation. The guest tests cover initialization,
+admission, and the refusal of other callers.
 
-## Project layout
+## Read
 
-- `src/implementation.rs`: contract state, methods, errors, and events.
-- `src/lib.rs`: mock registration and public exports.
-- `src/main.rs`: RV32 entrypoint wrapper.
-- `Cargo.toml` and `.cargo/`: native/guest features and build configuration.
-- `thruput.toml`: project network profiles and build settings.
+1. [Contract](src/implementation.rs): `signed_weight` and `authorize_spend`
+   are the policy. `transfer`, `adjust_allowance`, and `burn` apply it.
+2. [Checks](tests/common/mod.rs) and the [native tests](tests/test.rs):
+   `chain_accepts` signs a transaction and asks the verifier, and
+   `as_account` runs a method as the account's root invocation.
+3. thruput-examples'
+   [stellar-account](https://github.com/thruputchain/thruput-examples/tree/main/contracts/stellar-account)
+   is a full account with weights, thresholds, and key changes.
 
-Keep the generated build configuration and dependency pins unless your change
-requires an update. Comments in the manifest explain the feature contracts.
+## Differences from the Soroban version
+
+| Soroban | Thruput | Why |
+| --- | --- | --- |
+| `__check_auth` verifies each signature against the stored signers, in order | `initialize` registers the keys on the address. The node verifies signatures at admission | Thruput has no `__check_auth` hook. See [multisig_1_of_n_account](../multisig_1_of_n_account/README.md#differences-from-the-soroban-version). |
+| `__check_auth` counts the signatures: all signers means no limits | `signed_weight()` reads the transaction's claimed weight with `get_auth_claim()`. Each key has weight 1, so the weight is the number of signers | The node admits the transaction only if its signatures reach the claimed weight. So the claim is proof of how many signers signed. |
+| The policy inspects the `auth_context`: each call that the account authorizes, by contract, function name, and arguments | The policy is in the account's own methods: `transfer`, `adjust_allowance`, and `burn` | A Thruput contract sees its caller, so the account makes each call itself. There is no list of calls to inspect. The policy covers the methods that the account has. |
+| Calls to other contracts are outside the policy, and any signer can authorize them | The account has no general call method | A raw call method, such as `invoke` in multisig_1_of_n_account, would let one signer call a token directly, around the limit. An account that needs one must check the target and the calldata. |
+| `approve(.., amount, ..)` counts as spending `amount` | `adjust_allowance(token, spender, difference)` counts an increase as spending `difference` | Thruput allowances change by differences. A decrease is always allowed. |
+| The limit is for each authorization, which can cover several calls | The limit is for each call | A simplification in both. Soroban's comment says that real limits should be time-based. |
+| `add_limit` requires the account's own authorization, which the policy allows only with every signer | `add_limit` requires that every signer signed | The same rule. |
+| `AccError::NotEnoughSigners`, `BadSignatureOrder`, `UnknownSigner`, `NegativeAmount` | `Error::NotEnoughSigners`, and the new `NotRootInvocation`, `AlreadyInitialized`, `InvalidSigners` | The node refuses bad signatures and unknown signers at admission. The token refuses a negative amount. |
+| Ed25519 keys | Ed25519 or ML-DSA-65 keys (`PublicKey`) | The node verifies both schemes. |
+| `__constructor(signers)` | `initialize(signers)`, once | Deploy and initialize in one transaction. |
+
+The methods require the root invocation: a frame with no caller, in a
+transaction from the account. A call from any other address gets
+`Error::NotRootInvocation`, because it does not carry the account's signers.
