@@ -78,6 +78,8 @@ so both must pass.
 | [simple_account](simple_account/README.md) | No code: a built-in pubkey account |
 | [ml_dsa_account](ml_dsa_account/README.md) | No code: a built-in pubkey account |
 | [ttl](ttl/README.md) | No code: Thruput storage has no TTL |
+| [groth16_verifier](groth16_verifier/README.md) | Not ported: no pairing host function |
+| [bls_signature](bls_signature/README.md) | Not ported: no `__check_auth` hook and no BLS12-381 host function |
 | [multisig_1_of_n_account](multisig_1_of_n_account/README.md) | Ported |
 | [account](account/README.md) | Ported |
 | [modular_account](modular_account/README.md) | Ported |
