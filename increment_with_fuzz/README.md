@@ -55,6 +55,10 @@ The property test fails in both the native and the guest run, and shrinks the
 failure to the smallest plan: one block with two calls. The fuzz target finds
 it in a few seconds.
 
+proptest saves each failing plan in `tests/*.proptest-regressions`, and runs
+those plans first in every later run. The saved plan here is the one from
+this deliberate bug.
+
 ## Read
 
 1. [Contract](src/implementation.rs): the same as the increment port.
