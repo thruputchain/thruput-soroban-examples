@@ -3,7 +3,7 @@
 //! other. Anyone who finds two matching orders can submit the swap.
 
 use thruput_erc20_if::ERC20Client;
-use thruput_sdk::storage::{Map, Value};
+use thruput_sdk::storage::{Map, Node, Value};
 use thruput_sdk::types::transaction::Uniquifier;
 use thruput_sdk::types::{Ed25519PublicKey, Ed25519Signature};
 use thruput_sdk::*;
@@ -15,6 +15,7 @@ pub enum Error {
     NotEnoughTokenA = 2,
     KeyNotRegistered = 3,
     TokensDoNotMatch = 4,
+    WrongParty = 5,
 }
 
 /// What a party signs: its own side of a swap. Orders are symmetric, so an
@@ -23,6 +24,9 @@ pub enum Error {
 #[derive(Clone, Copy)]
 #[cfg_attr(not(target_arch = "riscv32"), derive(Debug))]
 pub struct SwapOrder {
+    /// The party whose tokens the order moves. A key that signs for two
+    /// addresses cannot have an order for one address fill from the other.
+    pub party: ContractAddress,
     /// The token the party gives.
     pub give_token: Address<ERC20Client>,
     /// The token the party gets.
@@ -37,13 +41,15 @@ pub struct SwapOrder {
 pub struct AtomicSwapContract {
     /// The key each party signs orders with.
     keys: Map<ContractAddress, Value<Ed25519PublicKey>>,
-    /// The orders already used, so each order fills once.
-    replay: SignedOpReplayCache,
+    /// The orders already used, for each party, so each order fills once.
+    /// Each party has its own nonces: one shared cache would let any
+    /// address use up another party's nonce and so cancel its order.
+    replay: Map<ContractAddress, Node<SignedOpReplayCache>>,
 }
 
 impl AtomicSwapContract {
     /// Checks `party`'s signed order against the key the party registered,
-    /// marks it used, and returns it.
+    /// marks it used, and returns it. The order must name `party`.
     fn accept(
         &mut self,
         party: &ContractAddress,
@@ -56,7 +62,9 @@ impl AtomicSwapContract {
             .try_get()
             .none_if_missing()
             .or_throw(Error::KeyNotRegistered);
-        self.replay.consume(order, signature, &key)
+        let order = self.replay.at_mut(party).consume(order, signature, &key);
+        ensure(order.party == *party, Error::WrongParty);
+        order
     }
 }
 
@@ -108,11 +116,11 @@ impl AtomicSwapContract {
             .transfer_from(b, a, order_a.min_get);
     }
 
-    /// Deletes a used order's record once its expiry block has passed, which
-    /// frees its storage. Anyone can call it. Before the expiry, it throws
-    /// `SignedOpError::NotYetExpired`.
-    pub fn prune(&mut self, block_expiry_height: BlockHeight, nonce: u64) {
-        self.replay.prune(&Uniquifier {
+    /// Deletes the record of `party`'s used order once its expiry block has
+    /// passed, which frees its storage. Anyone can call it. Before the
+    /// expiry, it throws `SignedOpError::NotYetExpired`.
+    pub fn prune(&mut self, party: &ContractAddress, block_expiry_height: BlockHeight, nonce: u64) {
+        self.replay.at_mut(party).prune(&Uniquifier {
             block_expiry_height,
             nonce,
         });

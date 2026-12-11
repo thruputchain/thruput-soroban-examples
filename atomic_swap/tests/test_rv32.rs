@@ -73,3 +73,17 @@ fn test_prune_rv32() {
     let (env, swap, token) = setup();
     common::prunes_expired_orders(&env, swap, token);
 }
+
+#[test]
+#[ignore = "requires RV32 builds of both contracts — run via `make test`"]
+fn test_nonces_are_per_party_rv32() {
+    let (env, swap, token) = setup();
+    common::nonces_are_per_party(&env, swap, token);
+}
+
+#[test]
+#[ignore = "requires RV32 builds of both contracts — run via `make test`"]
+fn test_order_for_another_party_rv32() {
+    let (env, swap, token) = setup();
+    common::refuses_an_order_for_another_party(&env, swap, token);
+}

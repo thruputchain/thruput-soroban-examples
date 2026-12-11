@@ -159,6 +159,7 @@ fn spec(
     (give_amount, min_get): (i128, i128),
 ) -> SwapSpec {
     let order = SwapOrder {
+        party: user(party),
         give_token,
         get_token,
         give_amount,
@@ -177,7 +178,6 @@ fn spec(
     .preimage()
     .unwrap();
     SwapSpec {
-        address: user(party),
         order: Operation {
             block_expiry_height: expiry,
             nonce,

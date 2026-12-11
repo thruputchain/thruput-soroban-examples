@@ -35,7 +35,7 @@ make test
 ```
 
 `make build` builds the token first, because the guest tests load its
-artifact. Expected: seven native tests and seven RV32 guest tests pass.
+artifact. Expected: nine native tests and nine RV32 guest tests pass.
 
 | Test | What it checks |
 | --- | --- |
@@ -46,6 +46,8 @@ artifact. Expected: seven native tests and seven RV32 guest tests pass.
 | `test_order_fills_once` | A signed order submitted again throws `SignedOpError::AlreadyConsumed`. |
 | `test_same_block_swaps` | One order in two swaps in one block fills once, even with allowance and balance for both. Swaps of different orders in one block both land. |
 | `test_prune` | Anyone can delete a used order's record after its expiry block, and no one can before. |
+| `test_nonces_are_per_party` | Two attackers with no tokens swap nothing for nothing, with the nonce of a pending order. The pending order still fills, and two parties can use the same nonce. |
+| `test_order_for_another_party` | When one key is registered for two addresses, an order for one address does not fill from the other: `Error::WrongParty`. |
 
 ## Read
 
@@ -59,10 +61,11 @@ artifact. Expected: seven native tests and seven RV32 guest tests pass.
 
 | Soroban | Thruput | Why |
 | --- | --- | --- |
-| `a.require_auth_for_args((token_a, token_b, amount_a, min_b_for_a))`, and the same for `b` | Each party signs a `SwapOrder { give_token, get_token, give_amount, min_get }` as a signed operation, and `swap` verifies it | A Thruput call has one caller, and here neither party is the submitter. A signed operation is Thruput's off-chain authorization: a contract verifies it against a key from its own state. The order has the same fields that Soroban's authorization covers, so an order can fill either side. |
+| `a.require_auth_for_args((token_a, token_b, amount_a, min_b_for_a))`, and the same for `b` | Each party signs a `SwapOrder { party, give_token, get_token, give_amount, min_get }` as a signed operation, and `swap` verifies it | A Thruput call has one caller, and here neither party is the submitter. A signed operation is Thruput's off-chain authorization: a contract verifies it against a key from its own state. The order has the same fields that Soroban's authorization covers, so an order can fill either side. |
 | No setup: a party's authorization also covers its token transfer | Once for each party: an allowance for the swap contract, and `register_key` | An ordinary Thruput account cannot authorize a token transfer with an off-chain signature. The swap contract moves tokens with the allowance, and checks orders against the registered key. This is the 0x and Permit2 model on EVM. |
 | `swap(a, b, token_a, token_b, amount_a, min_b_for_a, amount_b, min_a_for_b)` | `swap(a, order_a, signature_a, b, order_b, signature_b)` | The signed orders carry the tokens and amounts, so the call does not repeat them. `swap` checks that the tokens match, which Soroban's argument order did. |
-| Soroban's authorization is single-use by the host | The contract embeds `SignedOpReplayCache`, and each order has a nonce and an expiry block | The replay cache records each used order under an exclusive lock, so an order fills once, also within a block. |
+| Soroban's authorization is single-use by the host | The contract embeds one `SignedOpReplayCache` for each party, and each order has a nonce and an expiry block | The replay cache records each used order under an exclusive lock, so an order fills once, also within a block. |
+| The host scopes each authorization to its address | The order names its party, and each party has its own replay cache | A signature proves a key, not an address, so the order must say whose tokens it moves. One shared cache would let any address use a party's nonce first and so cancel its order. `test_nonces_are_per_party` shows this. |
 | Each side moves the full amount to the contract, then the minimum to the other party, then refunds the rest | Each side moves the minimum straight to the other party with `transfer_from` | Soroban routes through the contract so that a party's signature does not name the other party. A Thruput order does not name it either, so one transfer is enough. The result is the same. |
 | `panic!` with a message | `Error::NotEnoughTokenB`, `NotEnoughTokenA`, `KeyNotRegistered`, `TokensDoNotMatch`, and the crate's `SignedOpError` | A guest panic has no message, so a typed error keeps the tests meaningful. |
 | The test checks `env.auths()` for both parties | A matcher submits the swap, and each party's signed order is its authorization | Thruput has no authorization tree. |

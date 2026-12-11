@@ -12,10 +12,9 @@ use thruput_sdk::types::Ed25519Signature;
 use thruput_sdk::*;
 use thruput_signed_op_if::Operation;
 
-/// A party's signed order.
+/// A party's signed order. The order names the party.
 #[contract_type]
 pub struct SwapSpec {
-    pub address: ContractAddress,
     pub order: Operation<SwapOrder>,
     pub signature: Ed25519Signature,
 }
@@ -67,10 +66,10 @@ impl AtomicMultiSwapContract {
                     let acc_b = &swaps_b[i];
                     if swap
                         .try_swap(
-                            &acc_a.address,
+                            &order_a.party,
                             acc_a.order(),
                             &acc_a.signature,
-                            &acc_b.address,
+                            &order_b.party,
                             acc_b.order(),
                             &acc_b.signature,
                         )

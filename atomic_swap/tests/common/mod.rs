@@ -154,8 +154,23 @@ fn sign(
     (operation, Ed25519Signature::from(signature))
 }
 
-/// A signed order and the party it is for.
+/// A signed order and the party it is submitted for.
 type Signed = (&'static str, (Operation<SwapOrder>, Ed25519Signature));
+
+/// `party` signs `terms` as its own order, with its own key.
+fn order(
+    contracts: Contracts,
+    party: &'static str,
+    nonce: u64,
+    expiry: BlockHeight,
+    terms: SwapOrder,
+) -> Signed {
+    let order = SwapOrder {
+        party: user(party),
+        ..terms
+    };
+    (party, sign(contracts, party, nonce, expiry, order))
+}
 
 /// `matcher` submits a swap of two signed orders, in the current block.
 fn submit_swap(
@@ -199,6 +214,7 @@ fn balances(env: &TestEnvironmentHandle, contracts: Contracts, owner: &str) -> (
 /// `a` gives up to 1000 of token A for at least 4500 of token B.
 fn order_a(contracts: Contracts) -> SwapOrder {
     SwapOrder {
+        party: user("a"),
         give_token: contracts.token_a,
         get_token: contracts.token_b,
         give_amount: 1000,
@@ -206,9 +222,11 @@ fn order_a(contracts: Contracts) -> SwapOrder {
     }
 }
 
-/// `b` gives up to 5000 of token B for at least 950 of token A.
+/// `b` gives up to 5000 of token B for at least 950 of token A. Party `c`
+/// uses the same terms.
 fn order_b(contracts: Contracts) -> SwapOrder {
     SwapOrder {
+        party: user("b"),
         give_token: contracts.token_b,
         get_token: contracts.token_a,
         give_amount: 5000,
@@ -233,8 +251,8 @@ pub fn swaps(env: &TestEnvironmentHandle, swap_hash: SHA256Hash, token_hash: SHA
     let expiry = expiry(env);
     prepare_a_and_b(env, contracts);
 
-    let a = ("a", sign(contracts, "a", 1, expiry, order_a(contracts)));
-    let b = ("b", sign(contracts, "b", 2, expiry, order_b(contracts)));
+    let a = order(contracts, "a", 1, expiry, order_a(contracts));
+    let b = order(contracts, "b", 2, expiry, order_b(contracts));
     swap(env, contracts, a, b).assert_success();
 
     assert_eq!(balances(env, contracts, "a"), (50, 4500));
@@ -256,7 +274,7 @@ pub fn refuses_another_key(
         "a",
         sign(contracts, "mallory", 1, expiry, order_a(contracts)),
     );
-    let b = ("b", sign(contracts, "b", 2, expiry, order_b(contracts)));
+    let b = order(contracts, "b", 2, expiry, order_b(contracts));
     let result = swap(env, contracts, a, b);
     assert_eq!(
         result.assert_abort_as::<SignedOpError>(),
@@ -275,8 +293,8 @@ pub fn refuses_unregistered_party(
     let expiry = expiry(env);
     prepare(env, contracts, "a", contracts.token_a, 1000);
 
-    let a = ("a", sign(contracts, "a", 1, expiry, order_a(contracts)));
-    let b = ("b", sign(contracts, "b", 2, expiry, order_b(contracts)));
+    let a = order(contracts, "a", 1, expiry, order_a(contracts));
+    let b = order(contracts, "b", 2, expiry, order_b(contracts));
     let result = swap(env, contracts, a, b);
     assert_eq!(result.assert_abort_as::<Error>(), Error::KeyNotRegistered);
 }
@@ -296,8 +314,8 @@ pub fn refuses_unmatched_orders(
         give_amount: 4000,
         ..order_b(contracts)
     };
-    let a = ("a", sign(contracts, "a", 1, expiry, order_a(contracts)));
-    let b = ("b", sign(contracts, "b", 2, expiry, too_little));
+    let a = order(contracts, "a", 1, expiry, order_a(contracts));
+    let b = order(contracts, "b", 2, expiry, too_little);
     let result = swap(env, contracts, a, b);
     assert_eq!(result.assert_abort_as::<Error>(), Error::NotEnoughTokenB);
 
@@ -305,8 +323,8 @@ pub fn refuses_unmatched_orders(
         get_token: contracts.token_b,
         ..order_b(contracts)
     };
-    let a = ("a", sign(contracts, "a", 3, expiry, order_a(contracts)));
-    let b = ("b", sign(contracts, "b", 4, expiry, wrong_token));
+    let a = order(contracts, "a", 3, expiry, order_a(contracts));
+    let b = order(contracts, "b", 4, expiry, wrong_token);
     let result = swap(env, contracts, a, b);
     assert_eq!(result.assert_abort_as::<Error>(), Error::TokensDoNotMatch);
     assert_eq!(balances(env, contracts, "a"), (1000, 0));
@@ -325,12 +343,12 @@ pub fn fills_an_order_once(
     prepare(env, contracts, "b", contracts.token_b, 10_000);
     prepare(env, contracts, "c", contracts.token_b, 5000);
 
-    let a = ("a", sign(contracts, "a", 1, expiry, order_a(contracts)));
-    let b = ("b", sign(contracts, "b", 2, expiry, order_b(contracts)));
+    let a = order(contracts, "a", 1, expiry, order_a(contracts));
+    let b = order(contracts, "b", 2, expiry, order_b(contracts));
     swap(env, contracts, a, b).assert_success();
 
-    let a = ("a", sign(contracts, "a", 1, expiry, order_a(contracts)));
-    let c = ("c", sign(contracts, "c", 3, expiry, order_b(contracts)));
+    let a = order(contracts, "a", 1, expiry, order_a(contracts));
+    let c = order(contracts, "c", 3, expiry, order_b(contracts));
     let result = swap(env, contracts, a, c);
     assert_eq!(
         result.assert_abort_as::<SignedOpError>(),
@@ -357,10 +375,10 @@ pub fn same_block_swaps(
     prepare(env, contracts, "b", contracts.token_b, 5000);
     prepare(env, contracts, "c", contracts.token_b, 5000);
 
-    let a = ("a", sign(contracts, "a", 1, expiry, order_a(contracts)));
-    let same_a = ("a", sign(contracts, "a", 1, expiry, order_a(contracts)));
-    let b = ("b", sign(contracts, "b", 2, expiry, order_b(contracts)));
-    let c = ("c", sign(contracts, "c", 3, expiry, order_b(contracts)));
+    let a = order(contracts, "a", 1, expiry, order_a(contracts));
+    let same_a = order(contracts, "a", 1, expiry, order_a(contracts));
+    let b = order(contracts, "b", 2, expiry, order_b(contracts));
+    let c = order(contracts, "c", 3, expiry, order_b(contracts));
     submit_swap(env, contracts, a, b).assert_success();
     submit_swap(env, contracts, same_a, c).assert_commit_failed_nondeterministically();
     env.advance_block();
@@ -368,8 +386,8 @@ pub fn same_block_swaps(
     assert_eq!(balances(env, contracts, "c"), (0, 5000));
 
     // Two different pairs of orders in one block both land.
-    let a = ("a", sign(contracts, "a", 4, expiry, order_a(contracts)));
-    let c = ("c", sign(contracts, "c", 5, expiry, order_b(contracts)));
+    let a = order(contracts, "a", 4, expiry, order_a(contracts));
+    let c = order(contracts, "c", 5, expiry, order_b(contracts));
     submit_swap(env, contracts, a, c).assert_success();
     env.advance_block();
     assert_eq!(balances(env, contracts, "a"), (100, 9000));
@@ -386,11 +404,11 @@ pub fn prunes_expired_orders(
     let expiry = expiry(env);
     prepare_a_and_b(env, contracts);
 
-    let a = ("a", sign(contracts, "a", 1, expiry, order_a(contracts)));
-    let b = ("b", sign(contracts, "b", 2, expiry, order_b(contracts)));
+    let a = order(contracts, "a", 1, expiry, order_a(contracts));
+    let b = order(contracts, "b", 2, expiry, order_b(contracts));
     swap(env, contracts, a, b).assert_success();
 
-    let prune = move || AtomicSwapContractClient::new(&contracts.swap).prune(expiry, 1);
+    let prune = move || AtomicSwapContractClient::new(&contracts.swap).prune(&user("a"), expiry, 1);
     let result = act(env, "anyone", prune);
     assert_eq!(
         result.assert_abort_as::<SignedOpError>(),
@@ -399,4 +417,74 @@ pub fn prunes_expired_orders(
 
     while act(env, "reader", get_block_height).assert_return_as::<BlockHeight>() <= expiry {}
     act(env, "anyone", prune).assert_success();
+}
+
+/// Each party has its own nonces. Two parties that both count from 1 do not
+/// collide, and an address with no tokens cannot cancel another party's
+/// order by using its nonce first.
+pub fn nonces_are_per_party(
+    env: &TestEnvironmentHandle,
+    swap_hash: SHA256Hash,
+    token_hash: SHA256Hash,
+) {
+    let contracts = setup(env, swap_hash, token_hash);
+    let expiry = expiry(env);
+    prepare_a_and_b(env, contracts);
+    for attacker in ["mallory", "mallet"] {
+        let key = public_key(attacker);
+        act(env, attacker, move || {
+            AtomicSwapContractClient::new(&contracts.swap).register_key(&key)
+        })
+        .assert_success();
+    }
+
+    // The attackers swap nothing for nothing, with the nonces of the
+    // pending orders of `a` and `b`. It needs no tokens and no allowance.
+    let nothing = |give_token, get_token| SwapOrder {
+        party: user("mallory"),
+        give_token,
+        get_token,
+        give_amount: 0,
+        min_get: 0,
+    };
+    let terms = nothing(contracts.token_a, contracts.token_b);
+    let mallory = order(contracts, "mallory", 1, expiry, terms);
+    let terms = nothing(contracts.token_b, contracts.token_a);
+    let mallet = order(contracts, "mallet", 1, expiry, terms);
+    swap(env, contracts, mallory, mallet).assert_success();
+
+    // `a` and `b` both use nonce 1 too, and their swap still lands.
+    let a = order(contracts, "a", 1, expiry, order_a(contracts));
+    let b = order(contracts, "b", 1, expiry, order_b(contracts));
+    swap(env, contracts, a, b).assert_success();
+    assert_eq!(balances(env, contracts, "a"), (50, 4500));
+    assert_eq!(balances(env, contracts, "b"), (950, 500));
+}
+
+/// An order fills only from the party that it names. Here `c` registers the
+/// same key as `b`, as one owner of two addresses can. An order that the key
+/// signed for `b` does not move the tokens of `c`.
+pub fn refuses_an_order_for_another_party(
+    env: &TestEnvironmentHandle,
+    swap_hash: SHA256Hash,
+    token_hash: SHA256Hash,
+) {
+    let contracts = setup(env, swap_hash, token_hash);
+    let expiry = expiry(env);
+    prepare_a_and_b(env, contracts);
+    let key_of_b = public_key("b");
+    act(env, "c", move || {
+        contracts
+            .token_b
+            .client()
+            .adjust_allowance(&contracts.swap, 5000);
+        AtomicSwapContractClient::new(&contracts.swap).register_key(&key_of_b);
+    })
+    .assert_success();
+
+    let a = order(contracts, "a", 1, expiry, order_a(contracts));
+    let (_, for_b) = order(contracts, "b", 1, expiry, order_b(contracts));
+    let result = swap(env, contracts, a, ("c", for_b));
+    assert_eq!(result.assert_abort_as::<Error>(), Error::WrongParty);
+    assert_eq!(balances(env, contracts, "c"), (0, 5000));
 }

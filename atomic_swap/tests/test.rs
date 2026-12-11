@@ -50,3 +50,15 @@ fn test_prune() {
     let (env, swap, token) = setup();
     common::prunes_expired_orders(&env, swap, token);
 }
+
+#[test]
+fn test_nonces_are_per_party() {
+    let (env, swap, token) = setup();
+    common::nonces_are_per_party(&env, swap, token);
+}
+
+#[test]
+fn test_order_for_another_party() {
+    let (env, swap, token) = setup();
+    common::refuses_an_order_for_another_party(&env, swap, token);
+}

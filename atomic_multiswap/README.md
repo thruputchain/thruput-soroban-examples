@@ -40,7 +40,7 @@ tests pass.
 
 | Soroban | Thruput | Why |
 | --- | --- | --- |
-| `SwapSpec { address, amount, min_recv }`, and each party authorizes the swap contract's `swap` with those terms | `SwapSpec { address, order, signature }`: the party's signed `SwapOrder` for the swap contract | The signed order is the party's authorization. See [atomic_swap](../atomic_swap/README.md#differences-from-the-soroban-version). |
+| `SwapSpec { address, amount, min_recv }`, and each party authorizes the swap contract's `swap` with those terms | `SwapSpec { order, signature }`: the party's signed `SwapOrder` for the swap contract. The order names the party | The signed order is the party's authorization. See [atomic_swap](../atomic_swap/README.md#differences-from-the-soroban-version). |
 | `multi_swap(swap_contract, token_a, token_b, swaps_a, swaps_b)` | `multi_swap(swap_contract, swaps_a, swaps_b)` | Each order names its tokens, and the swap contract checks that they match. |
 | `contractimport!` of the swap contract's Wasm | A path dependency on the `atomic-swap` crate, and its generated `AtomicSwapContractClient` | As in [cross_contract](../cross_contract/README.md). `make build` builds the swap contract first, because the guest tests load its artifact. |
 | `swap_client.try_swap(..)` | `swap.try_swap(..)` on the generated client | The generated client has a `try_` form of each method, which returns the failure instead of aborting. A failed swap's writes are rolled back, including the orders it recorded as used. |
