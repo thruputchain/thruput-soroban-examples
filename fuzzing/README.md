@@ -54,6 +54,7 @@ After each block, it reads the committed state and checks that:
   address or were paid twice;
 - the stored balance is exactly what the contract holds in tokens, and is
   never more than the deposit;
+- the stored balance has the claimants of the deposit, and at least one;
 - there is no stored balance without a deposit, and no tokens are left
   without a stored balance.
 

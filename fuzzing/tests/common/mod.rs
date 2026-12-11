@@ -281,6 +281,10 @@ impl Run {
             );
             let deposit = self.deposit.as_ref().expect("a balance without a deposit");
             assert!(balance.amount <= deposit.amount);
+            // The claimants are those of the deposit, and there is at least
+            // one. With no claimant, nobody could claim the balance.
+            assert!(!balance.claimants.is_empty(), "a balance with no claimant");
+            assert_eq!(balance.claimants, deposit.claimants);
         } else {
             assert_eq!(held, 0, "tokens left without a balance");
         }

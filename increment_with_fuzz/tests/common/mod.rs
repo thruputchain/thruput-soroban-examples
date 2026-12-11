@@ -48,9 +48,11 @@ pub fn increments(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
 /// plan of blocks: `blocks[i]` is how many increments are submitted in
 /// block `i`. However the calls fall into blocks:
 ///
-/// - each increment that lands returns the next count, so the count only
-///   goes up, by 1 at a time;
-/// - at most one increment lands in each block.
+/// - the first increment in a block lands, and returns the next count;
+/// - each later increment in that block runs against the same snapshot, so
+///   it returns the same count, and is then excluded from the block.
+///
+/// Nothing else is accepted: an abort or a fault fails the property.
 pub fn counts_up_in_any_block_plan(
     env: &TestEnvironmentHandle,
     contract_hash: &SHA256Hash,
@@ -59,16 +61,15 @@ pub fn counts_up_in_any_block_plan(
     let address = deploy(env, contract_hash);
     let mut count = 0;
     for &calls in blocks {
-        let mut landed = 0;
-        for _ in 0..calls {
+        for call in 0..calls {
             let result = increment(env, address);
-            if result.is_success() {
+            if call == 0 {
                 assert_eq!(result.assert_return_as::<u32>(), count + 1);
-                landed += 1;
+            } else {
+                result.assert_commit_failed_nondeterministically();
             }
         }
-        assert!(landed <= 1, "{landed} increments landed in one block");
-        count += landed;
+        count += u32::from(calls > 0);
         env.advance_block();
     }
 }

@@ -4,9 +4,10 @@ The [increment](../increment/README.md) contract with randomized tests: a
 property test that runs with the other tests, and a coverage-guided fuzz
 target. Both check one property against random plans of calls and blocks:
 
-- each increment that lands returns the next count, so the count only goes
-  up, by 1 at a time;
-- at most one increment lands in each block.
+- the first increment in a block lands, and returns the next count;
+- each later increment in that block is excluded from the block.
+
+Any other result, such as an abort or a fault, fails the property.
 
 The plan decides which calls share a block. On Thruput, that is where
 concurrency bugs are: transactions in one block read the same snapshot.
