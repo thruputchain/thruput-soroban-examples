@@ -21,7 +21,6 @@ fuzz:
 
 build:
 	thruput build
-	@ls -l target/thruput/*.rv32a
 
 fmt:
 	cargo fmt --all

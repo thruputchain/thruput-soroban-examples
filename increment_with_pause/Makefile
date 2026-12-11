@@ -10,7 +10,6 @@ test: build
 build:
 	$(MAKE) -C ../pause build
 	thruput build
-	@ls -l target/thruput/*.rv32a
 
 fmt:
 	cargo fmt --all
