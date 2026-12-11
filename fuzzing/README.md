@@ -60,8 +60,13 @@ FUZZ_TIME=600 make fuzz                # longer
 
 `make fuzz` runs a target with [`cargo-fuzz`](https://github.com/rust-fuzz/cargo-fuzz)
 and libFuzzer on the native contract. A failing input is saved in
-`fuzz/artifacts/`. The fuzz build is optimized, so it runs about 60 inputs a
-second for `fuzz_target_1` and 220 for `fuzz_target_2`.
+`fuzz/artifacts/`.
+
+Fuzzing is slow. One full input of `fuzz_target_2` takes about 0.5 seconds,
+and one of `fuzz_target_1` about 0.2 seconds: each input deploys the
+contracts in a new test environment, and runs blocks and transactions.
+libFuzzer reports a higher rate, because it skips inputs that are shorter
+than the input type, without running them.
 
 The fuzz targets and the property tests share the harness in
 [tests/common/mod.rs](tests/common/mod.rs): the input types, the steps, and
@@ -70,8 +75,8 @@ which decodes it from bytes. libFuzzer gives the bytes to the fuzz targets,
 and `proptest` gives random bytes to the property tests and shrinks them
 when a test fails.
 
-The project's release profile is for the RV32 guest: LTO, stripped symbols,
-and `panic = "abort"`. A fuzz target is a host program, and with that profile
+The project's release profile, in `.cargo/config.toml`, is for the RV32
+guest: LTO, stripped symbols, and `panic = "abort"`. A fuzz target is a host program, and with that profile
 it fails to link (`undefined symbol: __sancov_gen_`). `make fuzz` sets
 `CARGO_PROFILE_RELEASE_LTO=false`, `CARGO_PROFILE_RELEASE_STRIP=false`, and
 `CARGO_PROFILE_RELEASE_PANIC=unwind` for the fuzz build.

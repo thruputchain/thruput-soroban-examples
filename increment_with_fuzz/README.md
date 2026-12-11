@@ -40,8 +40,8 @@ for 60 seconds (`FUZZ_TIME=600 make fuzz` for longer) with
 runs the native contract, about 13 plans a second. A failing input is saved
 in `fuzz/artifacts/`.
 
-The project's release profile is for the RV32 guest: LTO, stripped symbols,
-and `panic = "abort"`. A fuzz target is a host program, and with that profile
+The project's release profile, in `.cargo/config.toml`, is for the RV32
+guest: LTO, stripped symbols, and `panic = "abort"`. A fuzz target is a host program, and with that profile
 it fails to link (`undefined symbol: __sancov_gen_`). `make fuzz` sets
 `CARGO_PROFILE_RELEASE_LTO=false`, `CARGO_PROFILE_RELEASE_STRIP=false`, and
 `CARGO_PROFILE_RELEASE_PANIC=unwind` for the fuzz build.
