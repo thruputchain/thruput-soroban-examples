@@ -79,6 +79,7 @@ so both must pass.
 | [ml_dsa_account](ml_dsa_account/README.md) | No code: a built-in pubkey account |
 | [multisig_1_of_n_account](multisig_1_of_n_account/README.md) | Ported |
 | [account](account/README.md) | Ported |
+| [modular_account](modular_account/README.md) | Ported |
 
 ## Read more
 
