@@ -80,6 +80,7 @@ so both must pass.
 | [multisig_1_of_n_account](multisig_1_of_n_account/README.md) | Ported |
 | [account](account/README.md) | Ported |
 | [modular_account](modular_account/README.md) | Ported |
+| [increment_with_fuzz](increment_with_fuzz/README.md) | Ported |
 
 ## Read more
 

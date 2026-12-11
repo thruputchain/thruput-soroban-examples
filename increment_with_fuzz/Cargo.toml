@@ -57,3 +57,5 @@ optional = true
 # keeping the library itself no_std for guest builds.
 [dev-dependencies]
 increment-with-fuzz = { path = ".", features = ["dev"] }
+# Property tests: random plans of calls and blocks.
+proptest = "1"
