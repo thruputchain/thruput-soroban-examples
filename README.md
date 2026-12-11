@@ -77,6 +77,7 @@ so both must pass.
 | [atomic_multiswap](atomic_multiswap/README.md) | Ported |
 | [simple_account](simple_account/README.md) | No code: a built-in pubkey account |
 | [ml_dsa_account](ml_dsa_account/README.md) | No code: a built-in pubkey account |
+| [multisig_1_of_n_account](multisig_1_of_n_account/README.md) | Ported |
 
 ## Read more
 
