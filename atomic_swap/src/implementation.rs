@@ -22,7 +22,7 @@ pub enum Error {
 /// order can fill either side.
 #[contract_type]
 #[derive(Clone, Copy)]
-#[cfg_attr(not(target_arch = "riscv32"), derive(Debug))]
+#[cfg_attr(feature = "dev", derive(Debug))]
 pub struct SwapOrder {
     /// The party whose tokens the order moves. A key that signs for two
     /// addresses cannot have an order for one address fill from the other.

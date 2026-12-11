@@ -18,7 +18,7 @@ pub trait Pause {
 
 // `Address` implements `Debug` on hosts only, so a guest build does not
 // format addresses.
-#[cfg_attr(not(target_arch = "riscv32"), derive(Debug))]
+#[cfg_attr(feature = "dev", derive(Debug))]
 #[thruput_sdk::storage]
 pub struct IncrementContract {
     pause: Value<Address<PauseClient>>,

@@ -299,6 +299,13 @@ pub fn same_block_mints_merge_within_the_limit(
     env.advance_block();
     assert_eq!(minter(env, contracts, "minter").2.consumed_limit, 60);
 
-    assert_eq!(balance(env, contracts, "user1"), 110);
-    assert_eq!(balance(env, contracts, "user2"), 40);
+    // Two first mints of an epoch that the limit covers both land.
+    wait_for_epoch_start(env, SHORT_EPOCH);
+    submit_mint(env, contracts, "minter", "user1", 20).assert_success();
+    submit_mint(env, contracts, "minter", "user2", 30).assert_success();
+    env.advance_block();
+    assert_eq!(minter(env, contracts, "minter").2.consumed_limit, 50);
+
+    assert_eq!(balance(env, contracts, "user1"), 130);
+    assert_eq!(balance(env, contracts, "user2"), 70);
 }

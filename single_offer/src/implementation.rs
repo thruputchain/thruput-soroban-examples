@@ -131,6 +131,7 @@ impl SingleOffer {
     }
 
     /// Returns the offer.
+    #[contract(effect = "readOnly")]
     pub fn get_offer(&self) -> Offer {
         self.offer.get()
     }

@@ -137,12 +137,14 @@ impl ClaimableBalanceContract {
 
     /// Whether a deposit was made. The tests read it to check the
     /// contract's state.
+    #[contract(effect = "readOnly")]
     pub fn initialized(&self) -> bool {
         self.initialized.try_get().none_if_missing().is_some()
     }
 
     /// What is left to claim, if anything. The tests read it to check the
     /// contract's state.
+    #[contract(effect = "readOnly")]
     pub fn claimable_balance(&self) -> Option<ClaimableBalance> {
         self.balance.try_get().none_if_missing()
     }

@@ -102,6 +102,7 @@ impl LiquidityPool {
         });
     }
 
+    #[contract(effect = "readOnly")]
     pub fn balance_shares(&self, user: &ContractAddress) -> i128 {
         self.shares.at(user).get()
     }
@@ -272,6 +273,7 @@ impl LiquidityPool {
         (out_a, out_b)
     }
 
+    #[contract(effect = "readOnly")]
     pub fn get_reserves(&self) -> (i128, i128) {
         let pool = self.pool.get();
         (pool.reserve_a, pool.reserve_b)

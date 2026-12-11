@@ -99,6 +99,7 @@ impl Contract {
     }
 
     /// Return the admin address.
+    #[contract(effect = "readOnly")]
     pub fn admin(&self) -> ContractAddress {
         self.admin.get()
     }
@@ -130,6 +131,7 @@ impl Contract {
 
     /// Returns the config, current epoch, and current epoch's stats for a
     /// minter.
+    #[contract(effect = "readOnly")]
     pub fn minter(
         &self,
         contract: &ContractAddress,

@@ -30,6 +30,7 @@ impl Bn254Contract {
     /// Pairs the two points and returns whether the result is 1. This is not
     /// a real proof system. It shows that the curve operations run in a
     /// contract.
+    #[contract(effect = "readOnly")]
     pub fn mock_verify(proof: MockProof) -> bool {
         let g1 = G1Affine::deserialize_uncompressed(&proof.g1[..])
             .ok()

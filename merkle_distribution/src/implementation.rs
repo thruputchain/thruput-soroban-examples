@@ -23,7 +23,7 @@ pub enum Error {
 /// off-chain tools can encode it and build the tree.
 #[contract_type(export)]
 #[derive(Clone)]
-#[cfg_attr(not(target_arch = "riscv32"), derive(Debug))]
+#[cfg_attr(feature = "dev", derive(Debug))]
 pub struct Receiver {
     pub index: u32,
     pub address: ContractAddress,
@@ -31,7 +31,7 @@ pub struct Receiver {
 }
 
 #[contract_type]
-#[cfg_attr(not(target_arch = "riscv32"), derive(Debug))]
+#[cfg_attr(feature = "dev", derive(Debug))]
 pub struct Config {
     pub root_hash: SHA256Hash,
     pub token: Address<ERC20Client>,

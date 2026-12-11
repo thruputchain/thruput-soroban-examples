@@ -107,6 +107,7 @@ impl CustomTypesContract {
     }
 
     // get current count
+    #[contract(effect = "readOnly")]
     pub fn get_count(&self) -> u32 {
         self.count.try_get().none_if_missing().unwrap_or(0)
     }
