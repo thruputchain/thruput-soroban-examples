@@ -21,7 +21,7 @@ Expected: three native tests and three RV32 guest tests pass.
 
 | Test | What it checks |
 | --- | --- |
-| `test_random_points` | The Soroban test: two random points do not pair to 1. The guest test prints the gas of the call. |
+| `test_random_points` | The Soroban test: two random points do not pair to 1. It checks that the call uses less gas than the limit of a transaction, and the guest test prints the gas. |
 | `test_identity_pairs_to_one` | A pairing with the identity point is 1. |
 | `test_invalid_point` | Bytes that are not a point on the curve throw `Error::InvalidPoint`. |
 
@@ -92,7 +92,7 @@ examples need.
 | --- | --- | --- |
 | `MockProof { g1: BytesN<64>, g2: BytesN<128> }` | `MockProof { g1: [u8; 64], g2: [u8; 128] }` | Thruput uses Rust's types. |
 | `unwrap()` on a point that does not decode | `Error::InvalidPoint` | A guest panic has no message, so a typed error keeps the result clear. |
-| Soroban's Wasm test turns off the budget and resource limits, because the pairing is "too expensive to run with production budget and mainnet resource limits". It uses about 560 million CPU instructions, over the 100 million budget of the default test environment | The guest test runs with the network's gas limit | The pairing fits in one transaction. The two numbers use different units, so do not compare them directly. |
+| Soroban's Wasm test turns off the budget and resource limits, because the pairing is "too expensive to run with production budget and mainnet resource limits". It uses about 560 million CPU instructions, over the 100 million budget of the default test environment | The guest test checks that the gas is under the network's limit for a transaction | The pairing fits in one transaction. The two numbers use different units, so do not compare them directly. |
 | `stellar contract optimize` makes the Wasm smaller | `opt-level = "z"` for every package | The code limit applies to the RV32 artifact. |
 | No memory setting | 96 KiB of guest memory, declared by the contract | See [Limits](#limits). |
 | Has a BN254 host function too, which this example does not use | No pairing host function | The example shows the arkworks way, which works on both. |

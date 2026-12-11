@@ -6,6 +6,9 @@ use thruput_sdk::*;
 
 static NONCE: SHA256Hash = thruput_sdk::sha256_static!("BN254_NONCE");
 
+/// The most gas that one transaction can use on a chain (`max_tx_gas`).
+const MAX_TX_GAS: u64 = 1_000_000_000;
+
 fn caller() -> ContractAddress {
     ContractAddress::named("caller")
 }
@@ -36,7 +39,8 @@ fn proof(g1: G1Affine, g2: G2Affine) -> MockProof {
 
 /// Calls `mock_verify`, and returns its result with the gas that the call
 /// used. Native contract code is not metered, so only the guest number
-/// counts.
+/// counts. A test transaction has no gas limit, so `random_points` checks
+/// the gas against the chain's limit.
 fn mock_verify(
     env: &TestEnvironmentHandle,
     address: ContractAddress,
@@ -61,6 +65,10 @@ pub fn random_points(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) ->
 
     let (result, gas) = mock_verify(env, address, points).assert_return_as::<(bool, u64)>();
     assert!(!result);
+    assert!(
+        gas < MAX_TX_GAS,
+        "the pairing does not fit in a transaction"
+    );
     gas
 }
 
