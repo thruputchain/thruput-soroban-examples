@@ -67,3 +67,17 @@ fn test_large_amounts_rv32() {
     let (env, pool, token) = setup();
     common::handles_large_amounts(&env, pool, token);
 }
+
+#[test]
+#[ignore = "requires RV32 builds of both contracts — run via `make test`"]
+fn test_invariant_overflow_rv32() {
+    let (env, pool, token) = setup();
+    common::invariant_overflow(&env, pool, token);
+}
+
+#[test]
+#[ignore = "requires RV32 builds of both contracts — run via `make test`"]
+fn test_deposit_for_no_shares_rv32() {
+    let (env, pool, token) = setup();
+    common::refuses_a_deposit_for_no_shares(&env, pool, token);
+}

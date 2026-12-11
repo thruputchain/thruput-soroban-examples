@@ -18,7 +18,7 @@ make test
 ```
 
 `make build` builds the token first, because the guest tests load its
-artifact. Expected: six native tests and six RV32 guest tests pass.
+artifact. Expected: eight native tests and eight RV32 guest tests pass.
 
 | Test | What it checks |
 | --- | --- |
@@ -27,6 +27,8 @@ artifact. Expected: six native tests and six RV32 guest tests pass.
 | `swap_reserve_one_nonzero_other_zero` | The Soroban test: a token sent straight to an empty pool does not make a swap possible. |
 | `test_withdraw_needs_shares` | A caller can withdraw only their own shares. |
 | `test_one_pool_change_per_block` | Two swaps in one block are each valid alone, but only one lands. The next block prices against the new reserves. |
+| `test_invariant_overflow` | With large, unequal reserves, the product in the swap's invariant check does not fit in 256 bits. The swap throws `Error::Overflow`. With a plain `*`, the guest swap would succeed on wrapped products. |
+| `test_deposit_for_no_shares` | A deposit that is too small for one share throws `Error::NoSharesMinted` and moves no tokens. |
 | `test_large_amounts` | A first deposit whose `balance_a * balance_b` does not fit in an `i128` gets exact shares. A swap on that pool throws `Error::Overflow`. |
 
 ## Read
@@ -62,6 +64,8 @@ artifact. Expected: six native tests and six RV32 guest tests pass.
 | Shares in persistent entries, read, changed, and written | `Map<ContractAddress, Balance>`. A deposit credits shares lazily, and a withdrawal debits them with a checked decrease | The `Balance` pattern from the token port. A missing entry reads as zero. |
 | `*`, `/`, `+`, and `-`, which panic on overflow | The SDK's `checked_mul_div_i128` for each `a * b / d`, `checked_*` with `.or_throw(Error::Overflow)` for the rest, and `U256` and `I256` for the first deposit's square root and the swap's invariant | Release guest builds do not check overflow, so plain `*` wraps in the guest while native tests still panic. `checked_mul_div_i128` uses a 256-bit intermediate, so a large product does not fail when the result fits, where Soroban's `i128` math panics. `test_large_amounts` shows both. |
 | `num_integer::Roots::sqrt` | `U256::integer_sqrt` | The product of two `i128` balances needs 256 bits. |
+| A deposit that rounds down to no new shares succeeds: the depositor pays and gets nothing | `Error::NoSharesMinted` | The depositor would lose the tokens. This is the one place where the port is stricter than Soroban on purpose. |
+| On the first deposit, `min_a` and `min_b` are not checked. Later, only the minimum of the computed amount is checked. A quote of an exact division still adds 1 | The same | The port keeps Soroban's behavior. The desired amounts are used as they are on the first deposit, and the extra unit favors the pool. |
 
 On a network, the pool pays the storage deposits for its state and share
 balances, so deploy it with `thruput deploy --fund`. The tests use

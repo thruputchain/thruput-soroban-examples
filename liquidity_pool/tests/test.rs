@@ -44,3 +44,15 @@ fn test_large_amounts() {
     let (env, pool, token) = setup();
     common::handles_large_amounts(&env, pool, token);
 }
+
+#[test]
+fn test_invariant_overflow() {
+    let (env, pool, token) = setup();
+    common::invariant_overflow(&env, pool, token);
+}
+
+#[test]
+fn test_deposit_for_no_shares() {
+    let (env, pool, token) = setup();
+    common::refuses_a_deposit_for_no_shares(&env, pool, token);
+}

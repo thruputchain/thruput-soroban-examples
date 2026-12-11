@@ -21,6 +21,7 @@ pub enum Error {
     InsufficientShares = 10,
     MinNotSatisfied = 11,
     Overflow = 12,
+    NoSharesMinted = 13,
 }
 
 /// The pool's two tokens. `a` is less than `b`.
@@ -146,6 +147,9 @@ impl LiquidityPool {
             root.cast_signed()
         };
 
+        // A small deposit can round down to no shares. The depositor would
+        // give tokens and get no claim on the pool.
+        ensure(new_total_shares > pool.total_shares, Error::NoSharesMinted);
         self.shares
             .at_mut(&to)
             .lazy_increase(new_total_shares - pool.total_shares);
@@ -205,8 +209,8 @@ impl LiquidityPool {
 
         // The residue is the part of the amount sold that the invariant
         // counts after the fee, scaled by 1000 to avoid fractions.
-        // The factors are computed as `I256`, so their products cannot
-        // overflow.
+        // Each factor fits in an `I256`. The product of two factors can be
+        // larger, so it is checked.
         let residue_numerator = I256::from(997);
         let residue_denominator = I256::from(1000);
         let new_invariant_factor = |balance: i128, reserve: i128, out: i128| {
@@ -224,10 +228,9 @@ impl LiquidityPool {
         let new_inv_b = new_invariant_factor(balance_b, pool.reserve_b, out_b);
         let old_inv_a = residue_denominator * I256::from(pool.reserve_a);
         let old_inv_b = residue_denominator * I256::from(pool.reserve_b);
-        ensure(
-            new_inv_a * new_inv_b >= old_inv_a * old_inv_b,
-            Error::InvariantDoesNotHold,
-        );
+        let new_invariant = new_inv_a.checked_mul(new_inv_b).or_throw(Error::Overflow);
+        let old_invariant = old_inv_a.checked_mul(old_inv_b).or_throw(Error::Overflow);
+        ensure(new_invariant >= old_invariant, Error::InvariantDoesNotHold);
 
         ERC20Client::new(&buy_token).transfer(&to, out);
 

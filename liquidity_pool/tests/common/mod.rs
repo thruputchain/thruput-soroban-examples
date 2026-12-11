@@ -331,3 +331,45 @@ pub fn handles_large_amounts(
     assert_eq!(result.assert_abort_as::<Error>(), Error::Overflow);
     assert_eq!(reserves(env, contracts), (large, large));
 }
+
+/// Large, unequal reserves: the swap's amounts fit in an `i128`, but the
+/// product of the two scaled reserves in the invariant check does not fit in
+/// 256 bits. The swap throws `Error::Overflow`. With a plain `*`, the guest
+/// would compare wrapped products.
+pub fn invariant_overflow(
+    env: &TestEnvironmentHandle,
+    pool_hash: SHA256Hash,
+    token_hash: SHA256Hash,
+) {
+    let (reserve_a, reserve_b) = (1 << 116, 1 << 120);
+    let contracts = setup(env, pool_hash, token_hash, 1 << 121);
+    deposit(
+        env,
+        contracts,
+        "user1",
+        (reserve_a, reserve_a),
+        (reserve_b, reserve_b),
+    )
+    .assert_success();
+
+    // Buying 7/8 of reserve B costs about 7 times reserve A.
+    let result = swap(env, contracts, "user2", false, 7 << 117, 1 << 121);
+    assert_eq!(result.assert_abort_as::<Error>(), Error::Overflow);
+    assert_eq!(reserves(env, contracts), (reserve_a, reserve_b));
+}
+
+/// A deposit that is too small for one share is refused, and moves no
+/// tokens. Soroban's pool accepts it: the depositor pays and gets no shares.
+pub fn refuses_a_deposit_for_no_shares(
+    env: &TestEnvironmentHandle,
+    pool_hash: SHA256Hash,
+    token_hash: SHA256Hash,
+) {
+    let contracts = setup(env, pool_hash, token_hash, 1000);
+    deposit(env, contracts, "user1", (2, 2), (3, 3)).assert_success();
+    assert_eq!(shares(env, contracts, "user1"), 2);
+
+    let result = deposit(env, contracts, "user2", (1, 1), (1, 1));
+    assert_eq!(result.assert_abort_as::<Error>(), Error::NoSharesMinted);
+    assert_eq!(reserves(env, contracts), (2, 3));
+}
