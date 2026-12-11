@@ -75,6 +75,8 @@ so both must pass.
 | [merkle_distribution](merkle_distribution/README.md) | Ported |
 | [atomic_swap](atomic_swap/README.md) | Ported |
 | [atomic_multiswap](atomic_multiswap/README.md) | Ported |
+| [simple_account](simple_account/README.md) | No code: a built-in pubkey account |
+| [ml_dsa_account](ml_dsa_account/README.md) | No code: a built-in pubkey account |
 
 ## Read more
 
