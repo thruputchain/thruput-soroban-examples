@@ -23,8 +23,13 @@ struct Input {
 }
 
 fuzz_target!(|input: Input| {
-    // At most 16 blocks, with 0 to 3 calls each.
-    let blocks: Vec<u8> = input.blocks.iter().take(16).map(|n| n % 4).collect();
+    // The same limits as the property tests.
+    let blocks: Vec<u8> = input
+        .blocks
+        .iter()
+        .take(common::MAX_BLOCKS)
+        .map(|n| n % (common::MAX_CALLS + 1))
+        .collect();
 
     let env = TestEnvironment::no_cost();
     let hash = *register_mock_contract(&env).as_hash();

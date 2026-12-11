@@ -27,6 +27,12 @@ fn increment(env: &TestEnvironmentHandle, address: ContractAddress) -> TransactR
     })
 }
 
+/// The most blocks in one plan.
+pub const MAX_BLOCKS: usize = 16;
+
+/// The most increments submitted in one block.
+pub const MAX_CALLS: u8 = 3;
+
 // Both test entry points call these functions with their registered contract.
 
 /// The Soroban test: three calls return 1, 2, and 3.

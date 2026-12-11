@@ -86,8 +86,16 @@ fn address(index: u8) -> ContractAddress {
     ContractAddress::named(&format!("user{}", index as usize % NUM_ADDRESSES))
 }
 
-/// A test run: the environment, the contracts, the time, and what the
-/// invariants need to remember.
+/// The deposit that landed.
+struct Deposit {
+    amount: i128,
+    claimants: Vec<ContractAddress>,
+    time_bound: TimeBound,
+}
+
+/// A test run: the environment, the contracts, the time, and a model of what
+/// each address should hold. The model changes only when a deposit or claim
+/// lands, and the checks compare it with the committed state.
 struct Run {
     env: TestEnvironmentHandle,
     timelock: ContractAddress,
@@ -96,8 +104,9 @@ struct Run {
     open_time: TimePoint,
     /// The first timepoint, which time bounds count from.
     start: TimePoint,
-    /// The deposit that landed: its amount and time bound.
-    deposit: Option<(i128, TimeBound)>,
+    deposit: Option<Deposit>,
+    /// The tokens that each address should hold.
+    expected: [i128; NUM_ADDRESSES],
     /// The balance that the last check saw.
     last_balance: Option<i128>,
 }
@@ -148,6 +157,7 @@ impl Run {
             open_time: start,
             start,
             deposit: None,
+            expected: mints,
             last_balance: None,
         }
     }
@@ -161,58 +171,100 @@ impl Run {
         self.env.transact(|tx| tx.call(&caller).run(f))
     }
 
-    /// `depositor` gives the timelock an allowance and deposits, in one
-    /// transaction. A refused deposit is expected: the input chooses any
+    /// Address `depositor` gives the timelock an allowance and deposits, in
+    /// one transaction. A refused deposit is expected: the input chooses any
     /// amounts.
     fn deposit(
         &mut self,
-        depositor: ContractAddress,
+        depositor: u8,
         amount: i128,
         claimants: Vec<ContractAddress>,
         time_bound: TimeBound,
-    ) {
+    ) -> TransactResult {
         let (timelock, token) = (self.timelock, self.token);
-        let result = self.submit(depositor, move || {
+        let deposit_claimants = claimants.clone();
+        let result = self.submit(address(depositor), move || {
             ERC20Client::new(&token).adjust_allowance(&timelock, amount);
-            ClaimableBalanceContractClient::new(&timelock)
-                .deposit(&token, amount, claimants, time_bound);
+            ClaimableBalanceContractClient::new(&timelock).deposit(
+                &token,
+                amount,
+                deposit_claimants,
+                time_bound,
+            );
         });
-        if result.is_success() && self.deposit.is_none() {
-            self.deposit = Some((amount, time_bound));
+        if result.is_success() {
+            self.expected[depositor as usize % NUM_ADDRESSES] -= amount;
+            // A second deposit must not land. If it does, the check after
+            // the block finds tokens that the stored balance does not count.
+            self.deposit.get_or_insert(Deposit {
+                amount,
+                claimants,
+                time_bound,
+            });
         }
+        result
     }
 
-    /// `claimant` claims `amount`. A refused claim is expected.
-    fn claim(&self, claimant: ContractAddress, amount: i128) -> TransactResult {
+    /// Address `claimant` claims `amount`. A refused claim is expected. A
+    /// claim that lands must be by a claimant, inside the time bound.
+    fn claim(&mut self, claimant: u8, amount: i128) -> TransactResult {
         let timelock = self.timelock;
-        self.submit(claimant, move || {
+        let result = self.submit(address(claimant), move || {
             ClaimableBalanceContractClient::new(&timelock).claim(amount)
-        })
+        });
+        if result.is_success() {
+            let deposit = self.deposit.as_ref().expect("a claim without a deposit");
+            assert!(
+                deposit.claimants.contains(&address(claimant)),
+                "a claim by an address that is not a claimant"
+            );
+            let bound = deposit.time_bound;
+            match bound.kind {
+                TimeBoundKind::Before => {
+                    assert!(self.open_time <= bound.timepoint, "claimed after the bound")
+                }
+                TimeBoundKind::After => {
+                    assert!(
+                        self.open_time >= bound.timepoint,
+                        "claimed before the bound"
+                    )
+                }
+            }
+            self.expected[claimant as usize % NUM_ADDRESSES] += amount;
+        }
+        result
     }
 
     /// Commits the open block, opens the next at `next`, and checks the
-    /// invariants against the committed state.
+    /// committed state.
     fn end_block(&mut self, next: TimePoint) {
-        let ran_at = self.open_time;
         self.env.advance_block_at(next);
         self.open_time = next;
-        self.check(ran_at);
+        self.check();
     }
 
-    /// Checks the invariants. `ran_at` is the timepoint of the block that was
-    /// just committed, in which its transactions ran.
-    fn check(&mut self, ran_at: TimePoint) {
+    /// Checks the committed state against the model.
+    fn check(&mut self) {
         let (timelock, token) = (self.timelock, self.token);
-        let (initialized, balance, held) = self
+        let (initialized, balance, held, holdings) = self
             .submit(ContractAddress::named("reader"), move || {
                 let timelock_client = ClaimableBalanceContractClient::new(&timelock);
+                let token_client = ERC20Client::new(&token);
+                let holdings: Vec<i128> = (0..NUM_ADDRESSES as u8)
+                    .map(|index| token_client.get_balance_of(&address(index)))
+                    .collect();
                 (
                     timelock_client.initialized(),
                     timelock_client.claimable_balance(),
-                    ERC20Client::new(&token).get_balance_of(&timelock),
+                    token_client.get_balance_of(&timelock),
+                    holdings,
                 )
             })
-            .assert_return_as::<(bool, Option<ClaimableBalance>, i128)>();
+            .assert_return_as::<(bool, Option<ClaimableBalance>, i128, Vec<i128>)>();
+
+        // Each address holds what the landed deposits and claims say, so
+        // no tokens went to the wrong address, or were paid twice.
+        assert_eq!(holdings, self.expected, "an address holds the wrong amount");
 
         // There is a balance only after a deposit. Once it is all claimed,
         // there is no balance, but the contract stays initialized.
@@ -220,44 +272,25 @@ impl Run {
             initialized || balance.is_none(),
             "a balance without a deposit"
         );
-        assert!(held >= 0);
-
         if let Some(balance) = &balance {
             assert!(balance.amount > 0, "an empty balance is stored");
-            // The stored balance is exactly what the contract holds. Two
-            // claims in one block that both landed would break this.
+            // The stored balance is exactly what the contract holds.
             assert_eq!(
                 balance.amount, held,
                 "the stored balance is not the tokens held"
             );
-            assert!(!balance.claimants.is_empty());
-            let (deposited, _) = self.deposit.expect("a balance without a landed deposit");
-            assert!(balance.amount <= deposited);
+            let deposit = self.deposit.as_ref().expect("a balance without a deposit");
+            assert!(balance.amount <= deposit.amount);
         } else {
             assert_eq!(held, 0, "tokens left without a balance");
         }
-
-        // A claim changes the balance only inside the time bound.
-        let amount = balance.as_ref().map(|balance| balance.amount);
-        if let (Some(_), Some((_, bound))) = (self.last_balance, self.deposit)
-            && amount != self.last_balance
-        {
-            match bound.kind {
-                TimeBoundKind::Before => {
-                    assert!(ran_at <= bound.timepoint, "claimed after the bound")
-                }
-                TimeBoundKind::After => {
-                    assert!(ran_at >= bound.timepoint, "claimed before the bound")
-                }
-            }
-        }
-        self.last_balance = amount;
+        self.last_balance = balance.map(|balance| balance.amount);
     }
 }
 
 /// One deposit of `deposit_amount` for one claimant, then one claim of
 /// `claim_amount`, each in its own block. The depositor has `i128::MAX`
-/// tokens. The invariants are checked after each block.
+/// tokens, as in Soroban's test. The state is checked after each block.
 pub fn deposit_then_claim(env: &TestEnvironmentHandle, hashes: Hashes, input: &DepositThenClaim) {
     let mut run = Run::setup(env, hashes, [i128::MAX, 0]);
     let bound = TimeBound {
@@ -265,9 +298,9 @@ pub fn deposit_then_claim(env: &TestEnvironmentHandle, hashes: Hashes, input: &D
         timepoint: run.start + TimeSpan::from_hours(1),
     };
 
-    run.deposit(address(0), input.deposit_amount, vec![address(1)], bound);
+    let _ = run.deposit(0, input.deposit_amount, vec![address(1)], bound);
     run.end_block(run.open_time);
-    let _ = run.claim(address(1), input.claim_amount);
+    let _ = run.claim(1, input.claim_amount);
     run.end_block(run.open_time);
 }
 
@@ -281,19 +314,25 @@ pub fn claims_in_parts(env: &TestEnvironmentHandle, hashes: Hashes) {
         timepoint: run.start + TimeSpan::from_hours(1),
     };
 
-    run.deposit(address(0), 100, vec![address(1)], bound);
+    run.deposit(0, 100, vec![address(1)], bound)
+        .assert_success();
     run.end_block(run.open_time);
-    run.claim(address(1), 30).assert_success();
+    run.claim(1, 30).assert_success();
     run.end_block(run.open_time);
     assert_eq!(run.last_balance, Some(70));
 
-    let result = run.claim(address(1), 71);
+    let result = run.claim(1, 71);
     assert_eq!(result.assert_abort_as::<Error>(), Error::ClaimTooLarge);
-    run.claim(address(1), 70).assert_success();
+    let result = run.claim(1, 0);
+    assert_eq!(result.assert_abort_as::<Error>(), Error::ClaimNotPositive);
+    let result = run.claim(0, 10);
+    assert_eq!(result.assert_abort_as::<Error>(), Error::NotClaimant);
+    run.claim(1, 70).assert_success();
     run.end_block(run.open_time);
     assert_eq!(run.last_balance, None);
+    assert_eq!(run.expected, [900, 100]);
 
-    let result = run.claim(address(1), 1);
+    let result = run.claim(1, 1);
     assert_eq!(result.assert_abort_as::<Error>(), Error::NothingToClaim);
 }
 
@@ -306,8 +345,9 @@ pub fn one_deposit_lands_in_a_block(env: &TestEnvironmentHandle, hashes: Hashes)
         timepoint: run.start + TimeSpan::from_hours(1),
     };
 
-    run.deposit(address(0), 100, vec![address(0)], bound);
-    run.deposit(address(1), 100, vec![address(0)], bound);
+    run.deposit(0, 100, vec![address(0)], bound)
+        .assert_success();
+    let _ = run.deposit(1, 100, vec![address(0)], bound);
     run.end_block(run.open_time);
     assert_eq!(run.last_balance, Some(100));
 }
@@ -322,21 +362,22 @@ pub fn one_claim_lands_in_a_block(env: &TestEnvironmentHandle, hashes: Hashes) {
         timepoint: run.start + TimeSpan::from_hours(1),
     };
 
-    run.deposit(address(0), 100, vec![address(0), address(1)], bound);
+    run.deposit(0, 100, vec![address(0), address(1)], bound)
+        .assert_success();
     run.end_block(run.open_time);
-    run.claim(address(0), 30).assert_success();
-    assert!(!run.claim(address(1), 30).is_success());
+    run.claim(0, 30).assert_success();
+    let _ = run.claim(1, 30);
     run.end_block(run.open_time);
     assert_eq!(run.last_balance, Some(70));
 
-    run.claim(address(1), 70).assert_success();
+    run.claim(1, 70).assert_success();
     run.end_block(run.open_time);
     assert_eq!(run.last_balance, None);
 }
 
-/// Runs 16 steps: deposits and claims by two addresses, with time
-/// moving forward and blocks starting where the input says. The invariants
-/// are checked after each block.
+/// Runs 16 steps: deposits and claims by two addresses, with time moving
+/// forward and blocks starting where the input says. The state is checked
+/// after each block.
 pub fn run_steps(env: &TestEnvironmentHandle, hashes: Hashes, input: &Steps) {
     let mint = i128::from(input.token_mint);
     let mut run = Run::setup(env, hashes, [mint; NUM_ADDRESSES]);
@@ -367,15 +408,10 @@ pub fn run_steps(env: &TestEnvironmentHandle, hashes: Hashes, input: &Steps) {
                     .filter(|(_, is_claimant)| **is_claimant)
                     .map(|(index, _)| address(index))
                     .collect();
-                run.deposit(
-                    address(*depositor),
-                    i128::from(*amount),
-                    claimants,
-                    time_bound,
-                );
+                let _ = run.deposit(*depositor, i128::from(*amount), claimants, time_bound);
             }
             Command::Claim { claimant, amount } => {
-                let _ = run.claim(address(*claimant), i128::from(*amount));
+                let _ = run.claim(*claimant, i128::from(*amount));
             }
         }
     }

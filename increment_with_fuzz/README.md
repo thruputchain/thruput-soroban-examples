@@ -25,7 +25,7 @@ type-checks.
 | Test | What it checks |
 | --- | --- |
 | `test` | The Soroban test: three calls return 1, 2, and 3. |
-| `test_counts_up_in_any_block_plan` | The property, for 64 random plans of up to 12 blocks with 0 to 3 calls each. It uses [`proptest`](https://crates.io/crates/proptest), and the guest version runs the compiled contract. Set `PROPTEST_CASES` for more plans. |
+| `test_counts_up_in_any_block_plan` | The property, for 64 random plans of up to 16 blocks with 0 to 3 calls each. It uses [`proptest`](https://crates.io/crates/proptest), and the guest version runs the compiled contract. Set `PROPTEST_CASES` for more plans. |
 
 ## Fuzz
 

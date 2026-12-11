@@ -21,9 +21,10 @@ proptest! {
     // PROPTEST_CASES for a longer run.
     #![proptest_config(ProptestConfig::with_cases(64))]
 
-    /// Random plans: up to 12 blocks, with 0 to 3 increments in each.
+    /// Random plans: up to `MAX_BLOCKS` blocks, with up to `MAX_CALLS`
+    /// increments in each.
     #[test]
-    fn test_counts_up_in_any_block_plan(blocks in prop::collection::vec(0u8..4, 0..12)) {
+    fn test_counts_up_in_any_block_plan(blocks in prop::collection::vec(0..=common::MAX_CALLS, 0..=common::MAX_BLOCKS)) {
         let (env, hash) = setup();
         common::counts_up_in_any_block_plan(&env, &hash, &blocks);
     }

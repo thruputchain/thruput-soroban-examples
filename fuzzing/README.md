@@ -13,6 +13,10 @@ The changes from the timelock contract are the same as in Soroban's version:
 - `claim(amount)` claims a part of the balance, and refuses more than is
   left. The balance is deleted when nothing is left.
 
+This port also refuses a claim that is not positive. Soroban's version leaves
+that to the token, which refuses a negative transfer. Here the contract checks
+its own input, so its arithmetic does not depend on the token.
+
 Source: [soroban-examples/fuzzing](https://github.com/stellar/soroban-examples/tree/main/fuzzing)
 
 ## Test and build
@@ -27,7 +31,7 @@ tests pass, and the fuzz crate type-checks.
 
 | Test | What it checks |
 | --- | --- |
-| `test_claims_in_parts` | A claimant claims 30 and then 70 of a deposit of 100. A claim of more than is left throws `Error::ClaimTooLarge`, and a claim after the last one throws `Error::NothingToClaim`. |
+| `test_claims_in_parts` | A claimant claims 30 and then 70 of a deposit of 100. A claim of more than is left throws `Error::ClaimTooLarge`, a claim of 0 throws `Error::ClaimNotPositive`, a claim by an address that is not a claimant throws `Error::NotClaimant`, and a claim after the last one throws `Error::NothingToClaim`. |
 | `test_one_deposit_lands_in_a_block` | Two depositors make the same deposit in one block. Only one lands. |
 | `test_one_claim_lands_in_a_block` | Two claimants claim 30 each in one block. Only one lands, though the contract holds enough for both. |
 | `test_deposit_then_claim` | Soroban's `proptest.rs`: one deposit and one claim, with any `i128` amounts. |
@@ -37,17 +41,26 @@ The property tests run 64 cases each. Set `PROPTEST_CASES` for more.
 
 ## The invariants
 
-After each block, the tests read the committed state and check:
+The harness keeps a model of the tokens that each address should hold. It
+changes the model only when a deposit or a claim lands. When a claim lands,
+the harness checks that:
 
+- the caller is a claimant of the deposit;
+- the block is inside the time bound.
+
+After each block, it reads the committed state and checks that:
+
+- each address holds what the model says, so no tokens went to the wrong
+  address or were paid twice;
 - the stored balance is exactly what the contract holds in tokens, and is
   never more than the deposit;
-- there is no stored balance without a deposit, and no tokens left without a
-  stored balance;
-- the balance changes only in a block inside the time bound.
+- there is no stored balance without a deposit, and no tokens are left
+  without a stored balance.
 
-A broken contract fails these checks. If the time-bound check in `claim` is
-removed, `test_steps` (native and guest) and `fuzz_target_2` fail with
-"claimed after the bound" or "claimed before the bound".
+A broken contract fails these checks. If the claimant check or the time-bound
+check in `claim` is removed, `test_steps` (native and guest) and
+`fuzz_target_2` fail with "a claim by an address that is not a claimant",
+"claimed after the bound", or "claimed before the bound".
 
 ## Fuzz
 
@@ -106,7 +119,7 @@ never make two equal ones, so `test_one_deposit_lands_in_a_block` and
 1. [Contract](src/implementation.rs): the timelock contract with the changes
    above.
 2. [Harness](tests/common/mod.rs): the input types, `Run`, which submits the
-   steps and checks the invariants after each block, and the tests.
+   steps, keeps the model, and checks the invariants, and the tests.
    [test.rs](tests/test.rs) and [test_rv32.rs](tests/test_rv32.rs) run them.
 3. Fuzz targets: [fuzz_target_1.rs](fuzz/fuzz_targets/fuzz_target_1.rs) and
    [fuzz_target_2.rs](fuzz/fuzz_targets/fuzz_target_2.rs).
@@ -119,9 +132,10 @@ below is about the tests.
 
 | Soroban | Thruput | Why |
 | --- | --- | --- |
-| `panic!` with a message | `Error::DepositNotPositive`, `NoClaimants`, and `ClaimTooLarge` | A guest panic has no message. |
+| `panic!` with a message | `Error::DepositNotPositive`, `NoClaimants`, `ClaimNotPositive`, and `ClaimTooLarge` | A guest panic has no message. |
 | Persistent storage instead of instance storage | `Value` fields, as in the timelock port | Thruput has one kind of storage. |
 | `assert_invariants` reads the contract's storage directly, with `env.as_contract`, after each call | The contract has two read methods, `initialized` and `claimable_balance`. The harness calls them in a transaction after each block | The invariants are about the committed state, which a block changes as a whole. |
+| The invariants check the contract's balance and the tokens it holds | The harness also checks each address's tokens against a model, and checks the caller and the time of each claim that lands | A claim by an address that is not a claimant leaves the contract's own state consistent. Only the addresses' tokens show it. |
 | `fuzz_target_2` advances the ledger time and the sequence number at each step | Each step can start a new block at a later timepoint, with `advance_block_at`, or share the block with the step before | On Thruput, which steps share a block decides which ones land. |
 | `SorobanArbitrary` generates `Address` values | Inputs pick one of two named addresses by index | The Thruput SDK has no `Arbitrary` support for its types. |
 | `proptest-arbitrary-interop` turns an `Arbitrary` type into a `proptest` strategy | `proptest` generates bytes, and the harness decodes them with `arbitrary` | `proptest-arbitrary-interop` 0.1 does not compile with the current `proptest`. |

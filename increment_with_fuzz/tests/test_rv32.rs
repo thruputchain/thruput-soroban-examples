@@ -36,7 +36,7 @@ proptest! {
     /// The same random plans, with the compiled contract.
     #[test]
     #[ignore = "requires RV32 build — run via `thruput test`"]
-    fn test_counts_up_in_any_block_plan_rv32(blocks in prop::collection::vec(0u8..4, 0..12)) {
+    fn test_counts_up_in_any_block_plan_rv32(blocks in prop::collection::vec(0..=common::MAX_CALLS, 0..=common::MAX_BLOCKS)) {
         let (env, hash) = setup();
         common::counts_up_in_any_block_plan(&env, &hash, &blocks);
     }

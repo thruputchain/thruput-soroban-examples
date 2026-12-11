@@ -18,6 +18,7 @@ pub enum Error {
     DepositNotPositive = 6,
     NoClaimants = 7,
     ClaimTooLarge = 8,
+    ClaimNotPositive = 9,
 }
 
 #[contract_type]
@@ -102,7 +103,8 @@ impl ClaimableBalanceContract {
     }
 
     /// Sends `amount` of the deposit to the caller, if the caller is a
-    /// claimant, the time bound holds, and that much is left.
+    /// claimant, the time bound holds, and the amount is more than 0 and at
+    /// most what is left.
     pub fn claim(&mut self, amount: i128) {
         let claimant = get_caller();
         let mut balance = self
@@ -116,6 +118,7 @@ impl ClaimableBalanceContract {
             Error::TimePredicateNotFulfilled,
         );
         ensure(balance.claimants.contains(&claimant), Error::NotClaimant);
+        ensure(amount > 0, Error::ClaimNotPositive);
         ensure(amount <= balance.amount, Error::ClaimTooLarge);
 
         ERC20Client::new(&balance.token).transfer(&claimant, amount);
