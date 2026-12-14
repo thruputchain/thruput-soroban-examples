@@ -76,9 +76,9 @@ fn test_allowance_expires_rv32() {
 
 #[test]
 #[ignore = "requires RV32 build — run via `thruput test`"]
-fn test_erc20_conformance_rv32() {
+fn test_token_conformance_rv32() {
     let (env, hash) = setup();
-    common::passes_erc20_conformance(&env, &hash);
+    common::passes_token_conformance(&env, &hash);
 }
 
 #[test]

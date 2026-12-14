@@ -35,17 +35,18 @@ bench = false
 entrypoints = []
 dev = [
     "thruput-sdk/dev",
-    "thruput-erc20-if/dev",
-    "thruput-erc20-controls-if/dev",
-    "thruput-erc20-metadata-if/dev",
+    "thruput-token-if/dev",
+    "thruput-token-controls-if/dev",
+    "thruput-token-metadata-if/dev",
 ]
 thruput-integration-test = ["dep:thruput-json-rpc-client", "dep:tokio", "dep:serde_json"]
 
 # The standard token interfaces. Pin them exactly and update them with the SDK.
 [dependencies]
-thruput-erc20-if = { version = "=0.1.84" }
-thruput-erc20-controls-if = { version = "=0.1.84" }
-thruput-erc20-metadata-if = { version = "=0.1.84" }
+thruput-interface-discovery-if = "=0.1.84"
+thruput-token-if = { version = "=0.1.84" }
+thruput-token-controls-if = { version = "=0.1.84" }
+thruput-token-metadata-if = { version = "=0.1.84" }
 
 # `thruput-sdk` is declared per target because it needs `std` on the host and forbids
 # it on the guest. Cargo resolves features per platform, so host `cargo build`
@@ -68,5 +69,13 @@ optional = true
 # keeping the library itself no_std for guest builds.
 [dev-dependencies]
 token = { path = ".", features = ["dev"] }
-# The SDK's ERC20 conformance suite.
-thruput-erc20-native-test = { version = "=0.67.1" }
+# The SDK's Token conformance suite.
+thruput-token-native-test = { version = "=0.67.1" }
+
+[patch.crates-io]
+thruput-sdk = { git = "https://github.com/thruputchain/thruput-sdk-rs.git", rev = "666d90f131ceab1d57f2784a05d6b39cce2760d2" }
+thruput-token-if = { git = "https://github.com/thruputchain/thruput-sdk-rs.git", rev = "666d90f131ceab1d57f2784a05d6b39cce2760d2" }
+thruput-token-controls-if = { git = "https://github.com/thruputchain/thruput-sdk-rs.git", rev = "666d90f131ceab1d57f2784a05d6b39cce2760d2" }
+thruput-token-metadata-if = { git = "https://github.com/thruputchain/thruput-sdk-rs.git", rev = "666d90f131ceab1d57f2784a05d6b39cce2760d2" }
+thruput-interface-discovery-if = { git = "https://github.com/thruputchain/thruput-sdk-rs.git", rev = "666d90f131ceab1d57f2784a05d6b39cce2760d2" }
+thruput-token-native-test = { git = "https://github.com/thruputchain/thruput-sdk-rs.git", rev = "666d90f131ceab1d57f2784a05d6b39cce2760d2" }

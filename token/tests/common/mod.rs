@@ -1,9 +1,9 @@
 use std::panic::UnwindSafe;
-use thruput_erc20_controls_if::{ERC20AdminClient, ERC20BurnClient, ERC20ControlsError, Policy};
-use thruput_erc20_if::{ERC20AllowanceExpiryClient, ERC20Client, ERC20Error};
-use thruput_erc20_metadata_if::{Name, Symbol};
 use thruput_sdk::*;
-use token::TokenError;
+use thruput_token_controls_if::{Policy, TokenAdminClient, TokenBurnClient, TokenControlsError};
+use thruput_token_if::{TokenAllowanceExpiryClient, TokenClient, TokenError};
+use thruput_token_metadata_if::{Name, Symbol};
+use token::InitializationError;
 
 static NONCE: SHA256Hash = sha256_static!("TOKEN_NONCE");
 
@@ -34,7 +34,7 @@ const OPEN_POLICY: Policy = Policy {
     clawback_enabled: false,
 };
 
-/// The admin deploys the token and initializes it with `ERC20Admin`, in one
+/// The admin deploys the token and initializes it with `TokenInit`, in one
 /// transaction.
 fn deploy_token(
     env: &TestEnvironmentHandle,
@@ -48,7 +48,7 @@ fn deploy_token(
     let minter = user(minter);
     act(env, admin, move || {
         let token = deploy_contract(&NONCE, &hash);
-        ERC20AdminClient::new(&token).initialize(
+        token::TokenInitClient::new(&token).initialize(
             &minter,
             Name::try_from("name").unwrap(),
             Symbol::try_from("symbol").unwrap(),
@@ -72,7 +72,7 @@ fn create_token(
 fn balance(env: &TestEnvironmentHandle, token: ContractAddress, owner: &str) -> i128 {
     let owner = user(owner);
     act(env, "reader", move || {
-        ERC20Client::new(&token).get_balance_of(&owner)
+        TokenClient::new(&token).get_balance_of(&owner)
     })
     .assert_return_as()
 }
@@ -85,14 +85,14 @@ fn allowance(
 ) -> i128 {
     let (owner, spender) = (user(owner), user(spender));
     act(env, "reader", move || {
-        ERC20Client::new(&token).allowance(&owner, &spender)
+        TokenClient::new(&token).allowance(&owner, &spender)
     })
     .assert_return_as()
 }
 
 fn total_supply(env: &TestEnvironmentHandle, token: ContractAddress) -> i128 {
     act(env, "reader", move || {
-        ERC20Client::new(&token).total_supply()
+        TokenClient::new(&token).total_supply()
     })
     .assert_return_as()
 }
@@ -106,7 +106,7 @@ fn mint(
 ) -> TransactResult {
     let to = user(to);
     act(env, admin, move || {
-        ERC20Client::new(&token).mint(&to, amount)
+        thruput_token_if::TokenMintClient::new(&token).mint(&to, amount)
     })
 }
 
@@ -124,11 +124,11 @@ fn approve(
     let spender = user(spender);
     act(env, from, move || {
         if amount == 0 {
-            ERC20Client::new(&token).delete_allowance(&spender);
+            TokenClient::new(&token).delete_allowance(&spender);
         } else {
-            ERC20AllowanceExpiryClient::new(&token)
+            TokenAllowanceExpiryClient::new(&token)
                 .reset_allowance(&spender, BlockHeight::new(EXPIRY));
-            ERC20Client::new(&token).adjust_allowance(&spender, amount);
+            TokenClient::new(&token).adjust_allowance(&spender, amount);
         }
     })
     .assert_success();
@@ -143,7 +143,7 @@ fn transfer(
 ) -> TransactResult {
     let to = user(to);
     act(env, from, move || {
-        ERC20Client::new(&token).transfer(&to, amount)
+        TokenClient::new(&token).transfer(&to, amount)
     })
 }
 
@@ -157,7 +157,7 @@ fn transfer_from(
 ) -> TransactResult {
     let (from, to) = (user(from), user(to));
     act(env, spender, move || {
-        ERC20Client::new(&token).transfer_from(&from, &to, amount)
+        TokenClient::new(&token).transfer_from(&from, &to, amount)
     })
 }
 
@@ -189,7 +189,7 @@ pub fn token_flow(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
 
     let admin2 = user("admin2");
     act(env, "admin1", move || {
-        ERC20AdminClient::new(&token).set_admin(&admin2)
+        TokenAdminClient::new(&token).set_admin(&admin2)
     })
     .assert_success();
 
@@ -207,7 +207,7 @@ pub fn admin_and_minter_roles(env: &TestEnvironmentHandle, contract_hash: &SHA25
     let token =
         deploy_token(env, contract_hash, "admin1", "minter1", 7, OPEN_POLICY).assert_return_as();
     let roles = move || {
-        let token = ERC20AdminClient::new(&token);
+        let token = TokenAdminClient::new(&token);
         (token.admin(), token.minter())
     };
     assert_eq!(
@@ -218,22 +218,22 @@ pub fn admin_and_minter_roles(env: &TestEnvironmentHandle, contract_hash: &SHA25
     // Only the minter can mint, and only the admin can change roles.
     let result = mint(env, token, "admin1", "user1", 1000);
     assert_eq!(
-        result.assert_abort_as::<ERC20Error>(),
-        ERC20Error::MustBeContractOwner
+        result.assert_abort_as::<TokenError>(),
+        TokenError::MustBeContractOwner
     );
     mint(env, token, "minter1", "user1", 1000).assert_success();
     let admin2 = user("admin2");
     let result = act(env, "minter1", move || {
-        ERC20AdminClient::new(&token).set_admin(&admin2)
+        TokenAdminClient::new(&token).set_admin(&admin2)
     });
     assert_eq!(
-        result.assert_abort_as::<ERC20ControlsError>(),
-        ERC20ControlsError::Unauthorized
+        result.assert_abort_as::<TokenControlsError>(),
+        TokenControlsError::Unauthorized
     );
 
     // The new admin takes over role changes. minter1 is still the minter.
     act(env, "admin1", move || {
-        ERC20AdminClient::new(&token).set_admin(&admin2)
+        TokenAdminClient::new(&token).set_admin(&admin2)
     })
     .assert_success();
     assert_eq!(
@@ -241,22 +241,22 @@ pub fn admin_and_minter_roles(env: &TestEnvironmentHandle, contract_hash: &SHA25
         (user("admin2"), user("minter1"))
     );
     let result = act(env, "admin1", move || {
-        ERC20AdminClient::new(&token).set_minter(&admin2)
+        TokenAdminClient::new(&token).set_minter(&admin2)
     });
     assert_eq!(
-        result.assert_abort_as::<ERC20ControlsError>(),
-        ERC20ControlsError::Unauthorized
+        result.assert_abort_as::<TokenControlsError>(),
+        TokenControlsError::Unauthorized
     );
 
     // The new admin makes itself the minter.
     act(env, "admin2", move || {
-        ERC20AdminClient::new(&token).set_minter(&admin2)
+        TokenAdminClient::new(&token).set_minter(&admin2)
     })
     .assert_success();
     let result = mint(env, token, "minter1", "user1", 1000);
     assert_eq!(
-        result.assert_abort_as::<ERC20Error>(),
-        ERC20Error::MustBeContractOwner
+        result.assert_abort_as::<TokenError>(),
+        TokenError::MustBeContractOwner
     );
     mint(env, token, "admin2", "user1", 1000).assert_success();
     assert_eq!(balance(env, token, "user1"), 2000);
@@ -271,8 +271,8 @@ pub fn refuses_issuer_policy(env: &TestEnvironmentHandle, contract_hash: &SHA256
     };
     let result = deploy_token(env, contract_hash, "admin", "admin", 7, policy);
     assert_eq!(
-        result.assert_abort_as::<ERC20ControlsError>(),
-        ERC20ControlsError::InvalidPolicy
+        result.assert_abort_as::<TokenControlsError>(),
+        TokenControlsError::InvalidPolicy
     );
 }
 
@@ -288,7 +288,7 @@ pub fn burns(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
 
     let user1 = user("user1");
     act(env, "user2", move || {
-        ERC20BurnClient::new(&token).burn_from(&user1, 500)
+        TokenBurnClient::new(&token).burn_from(&user1, 500)
     })
     .assert_success();
     assert_eq!(allowance(env, token, "user1", "user2"), 0);
@@ -296,25 +296,25 @@ pub fn burns(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
     assert_eq!(balance(env, token, "user2"), 0);
     assert_eq!(total_supply(env, token), 500);
 
-    act(env, "user1", move || ERC20BurnClient::new(&token).burn(500)).assert_success();
+    act(env, "user1", move || TokenBurnClient::new(&token).burn(500)).assert_success();
     assert_eq!(balance(env, token, "user1"), 0);
     assert_eq!(balance(env, token, "user2"), 0);
     assert_eq!(total_supply(env, token), 0);
 }
 
 /// The Soroban `transfer_insufficient_balance`: the transfer throws
-/// `ERC20Error::TooLarge`.
+/// `TokenError::TooLarge`.
 pub fn refuses_insufficient_balance(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
     let token = create_token(env, contract_hash, "admin");
     mint(env, token, "admin", "user1", 1000).assert_success();
 
     let result = transfer(env, token, "user1", "user2", 1001);
-    assert_eq!(result.assert_abort_as::<ERC20Error>(), ERC20Error::TooLarge);
+    assert_eq!(result.assert_abort_as::<TokenError>(), TokenError::TooLarge);
     assert_eq!(balance(env, token, "user1"), 1000);
 }
 
 /// The Soroban `transfer_from_insufficient_allowance`: the transfer throws
-/// `ERC20Error::TooLarge`.
+/// `TokenError::TooLarge`.
 pub fn refuses_insufficient_allowance(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
     let token = create_token(env, contract_hash, "admin");
     mint(env, token, "admin", "user1", 1000).assert_success();
@@ -322,20 +322,20 @@ pub fn refuses_insufficient_allowance(env: &TestEnvironmentHandle, contract_hash
     assert_eq!(allowance(env, token, "user1", "user3"), 100);
 
     let result = transfer_from(env, token, "user3", "user1", "user2", 101);
-    assert_eq!(result.assert_abort_as::<ERC20Error>(), ERC20Error::TooLarge);
+    assert_eq!(result.assert_abort_as::<TokenError>(), TokenError::TooLarge);
     assert_eq!(allowance(env, token, "user1", "user3"), 100);
 }
 
 /// The Soroban `decimal_is_over_eighteen`: initializing with 19 decimals
-/// throws `TokenError::DecimalsTooLarge`.
+/// throws `InitializationError::DecimalsTooLarge`.
 pub fn refuses_more_than_eighteen_decimals(
     env: &TestEnvironmentHandle,
     contract_hash: &SHA256Hash,
 ) {
     let result = deploy_token(env, contract_hash, "admin", "admin", 19, OPEN_POLICY);
     assert_eq!(
-        result.assert_abort_as::<TokenError>(),
-        TokenError::DecimalsTooLarge
+        result.assert_abort_as::<InitializationError>(),
+        InitializationError::DecimalsTooLarge
     );
 }
 
@@ -362,8 +362,8 @@ pub fn allowance_expires(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash
     let user2 = user("user2");
     let until = act(env, "user1", move || {
         let until = BlockHeight::new(*get_block_height() + 1);
-        ERC20AllowanceExpiryClient::new(&token).reset_allowance(&user2, until);
-        ERC20Client::new(&token).adjust_allowance(&user2, 100);
+        TokenAllowanceExpiryClient::new(&token).reset_allowance(&user2, until);
+        TokenClient::new(&token).adjust_allowance(&user2, 100);
         until
     })
     .assert_return_as::<BlockHeight>();
@@ -373,11 +373,11 @@ pub fn allowance_expires(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash
 
     assert_eq!(allowance(env, token, "user1", "user2"), 0);
     let result = transfer_from(env, token, "user2", "user1", "user2", 1);
-    assert_eq!(result.assert_abort_as::<ERC20Error>(), ERC20Error::TooLarge);
+    assert_eq!(result.assert_abort_as::<TokenError>(), TokenError::TooLarge);
 }
 
-/// The SDK's ERC20 conformance suite: every `ERC20` operation and event,
+/// The SDK's Token conformance suite: every `Token` operation and event,
 /// checked against a model. Soroban has no equivalent test.
-pub fn passes_erc20_conformance(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
-    thruput_erc20_native_test::test_erc20_contract(env.clone(), contract_hash);
+pub fn passes_token_conformance(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
+    thruput_token_native_test::test_token_contract(env.clone(), contract_hash);
 }

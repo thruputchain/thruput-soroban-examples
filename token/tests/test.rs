@@ -58,9 +58,9 @@ fn test_allowance_expires() {
 }
 
 #[test]
-fn test_erc20_conformance() {
+fn test_token_conformance() {
     let (env, hash) = setup();
-    common::passes_erc20_conformance(&env, &hash);
+    common::passes_token_conformance(&env, &hash);
 }
 
 #[test]
