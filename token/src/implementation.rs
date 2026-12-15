@@ -309,23 +309,6 @@ impl TokenAdmin for TokenContract {
 }
 
 #[contract]
-pub trait FixtureInit {
-    fn initialize(&mut self, administrator: &ContractAddress);
-}
-#[contract]
-impl FixtureInit for TokenContract {
-    fn initialize(&mut self, administrator: &ContractAddress) {
-        self.init(&Config {
-            admin: *administrator,
-            minter: *administrator,
-            name: "Example token".try_into().unwrap(),
-            symbol: "TKN".try_into().unwrap(),
-            decimals: 7,
-        });
-    }
-}
-
-#[contract]
 impl TokenMint for TokenContract {
     fn mint(&mut self, receiver: &ContractAddress, amount: Amount) {
         check_amount(amount);
@@ -343,7 +326,7 @@ impl TokenMint for TokenContract {
     }
 }
 
-#[contract]
+#[contract(throws(TokenError, TokenControlsError, InitializationError))]
 pub trait TokenInit {
     /// The caller becomes the admin. Deploy and initialize in one
     /// transaction. Only the open policy is supported.

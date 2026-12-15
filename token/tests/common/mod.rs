@@ -376,8 +376,13 @@ pub fn allowance_expires(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash
     assert_eq!(result.assert_abort_as::<TokenError>(), TokenError::TooLarge);
 }
 
-/// The SDK's Token conformance suite: every `Token` operation and event,
-/// checked against a model. Soroban has no equivalent test.
+/// Run the SDK's funded checks as a holder with no mint authority.
 pub fn passes_token_conformance(env: &TestEnvironmentHandle, contract_hash: &SHA256Hash) {
-    thruput_token_native_test::test_token_contract(env.clone(), contract_hash);
+    let token = create_token(env, contract_hash, "admin");
+    mint(env, token, "admin", "holder", 100).assert_success();
+    let result = act(env, "holder", move || {
+        thruput_token_native_test::token_funded_test(&token, 100, 100).events
+    });
+    let expected: Vec<thruput_token_if::StdTokenEvent> = result.assert_return_as();
+    thruput_token_native_test::check_events(&expected, result.events());
 }

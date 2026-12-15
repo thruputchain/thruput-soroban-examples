@@ -40,7 +40,7 @@ Expected: ten native tests and ten RV32 guest tests pass.
 | `decimal_is_over_eighteen` | The Soroban test: initializing with 19 decimals throws `InitializationError::DecimalsTooLarge`. |
 | `test_zero_allowance` | The Soroban test: `transfer_from` with a zero amount needs no allowance. |
 | `test_allowance_expires` | An allowance reads zero, and cannot be spent, after its expiry block. |
-| `test_token_conformance` | The SDK's Token conformance suite (`thruput-token-native-test`): every `Token` operation and event, checked against a model. |
+| `test_token_conformance` | The SDK checks balances, transfers, allowances and events against a model using a holder with no mint authority. |
 
 ## Read
 
@@ -66,7 +66,7 @@ Expected: ten native tests and ten RV32 guest tests pass.
 | `live_until_ledger`, a ledger number | `until`, a block height, inclusive | Thruput measures time in blocks. |
 | `approve` panics if the expiration is in the past and the amount is positive | `reset_allowance` accepts any block | The allowance is then expired at once. |
 | `allowance(from, spender)` and `balance(id)` | `allowance(owner, spender)` and `get_balance_of(addr)` | The `Token` names. `get_balance` returns the caller's balance. |
-| `name()`, `symbol()`, `decimals()` | Required values | `TokenMetadata` supplies all three for a standard token. |
+| `name()`, `symbol()`, `decimals()` | Required values | This port implements the optional `TokenMetadata` extension for SEP-41. |
 | `transfer` takes a `MuxedAddress` | `transfer` takes a `ContractAddress` | Thruput has no muxed addresses. |
 | One admin, which mints and calls `set_admin`, with `admin.require_auth()` | Two roles from `TokenAdmin`: the minter calls `mint`, and the admin calls `set_admin` and `set_minter` | A caller who is not the minter gets `TokenError::MustBeContractOwner`. A caller who is not the admin gets `TokenControlsError::Unauthorized`. `set_admin` does not change the minter, so in Soroban `set_admin` also moves the right to mint, and here the new admin calls `set_minter`. `test_admin_and_minter` shows this. |
 | The tests check `env.auths()` after each call | Each call is made by the address that Soroban's test checks | Thruput has no authorization tree to inspect. See the [auth port](../auth/README.md#how-authorization-differs). |
@@ -75,7 +75,7 @@ Expected: ten native tests and ten RV32 guest tests pass.
 
 | Soroban | Thruput | Why |
 | --- | --- | --- |
-| `__constructor(admin, decimal, name, symbol)` | `TokenInit::initialize(minter, name, symbol, decimals, policy)`, called by the admin | The caller becomes the admin. Deploy and initialize in one transaction, so no one else can initialize first. The conformance fixture also exposes `FixtureInit` with default metadata. A second call throws `TokenError::AlreadyInitialized`. |
+| `__constructor(admin, decimal, name, symbol)` | `TokenInit::initialize(minter, name, symbol, decimals, policy)`, called by the admin | The caller becomes the admin. Deploy and initialize in one transaction, so no one else can initialize first. A second call throws `TokenError::AlreadyInitialized`. |
 | `panic!("Decimal must not be greater than 18")` | `InitializationError::DecimalsTooLarge` | A guest panic has no message, so a typed error keeps the test meaningful. No interface declares it, so `#[contract_type_spec(export)]` adds it to the spec. |
 | `panic!("insufficient balance")` and `panic!("insufficient allowance")` | `TokenError::TooLarge` | The standard error. |
 | A negative amount panics | `TokenError::NegativeAmount` | The standard error, from `check_amount`. |
