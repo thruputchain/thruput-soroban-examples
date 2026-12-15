@@ -73,9 +73,9 @@ token = { path = ".", features = ["dev"] }
 thruput-token-native-test = { version = "=0.67.1" }
 
 [patch.crates-io]
-thruput-sdk = { git = "https://github.com/thruputchain/thruput-sdk-rs.git", rev = "666d90f131ceab1d57f2784a05d6b39cce2760d2" }
-thruput-token-if = { git = "https://github.com/thruputchain/thruput-sdk-rs.git", rev = "666d90f131ceab1d57f2784a05d6b39cce2760d2" }
-thruput-token-controls-if = { git = "https://github.com/thruputchain/thruput-sdk-rs.git", rev = "666d90f131ceab1d57f2784a05d6b39cce2760d2" }
-thruput-token-metadata-if = { git = "https://github.com/thruputchain/thruput-sdk-rs.git", rev = "666d90f131ceab1d57f2784a05d6b39cce2760d2" }
-thruput-interface-discovery-if = { git = "https://github.com/thruputchain/thruput-sdk-rs.git", rev = "666d90f131ceab1d57f2784a05d6b39cce2760d2" }
-thruput-token-native-test = { git = "https://github.com/thruputchain/thruput-sdk-rs.git", rev = "666d90f131ceab1d57f2784a05d6b39cce2760d2" }
+thruput-sdk = { git = "https://github.com/thruputchain/thruput-sdk-rs.git", rev = "a8606c5d66ca3304e92962621613afefcb019006" }
+thruput-token-if = { git = "https://github.com/thruputchain/thruput-sdk-rs.git", rev = "a8606c5d66ca3304e92962621613afefcb019006" }
+thruput-token-controls-if = { git = "https://github.com/thruputchain/thruput-sdk-rs.git", rev = "a8606c5d66ca3304e92962621613afefcb019006" }
+thruput-token-metadata-if = { git = "https://github.com/thruputchain/thruput-sdk-rs.git", rev = "a8606c5d66ca3304e92962621613afefcb019006" }
+thruput-interface-discovery-if = { git = "https://github.com/thruputchain/thruput-sdk-rs.git", rev = "a8606c5d66ca3304e92962621613afefcb019006" }
+thruput-token-native-test = { git = "https://github.com/thruputchain/thruput-sdk-rs.git", rev = "a8606c5d66ca3304e92962621613afefcb019006" }
